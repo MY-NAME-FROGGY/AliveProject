@@ -90,6 +90,10 @@ export class Provider {
   async refresh(){const id=this.id,gen=this.generation,seq=this.call=(this.call||0)+1;
     try{const r=await fetch(cloud+'/stages/'+encodeURIComponent(id)+'/snapshot',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error();
       const s=await r.json();if(gen!==this.generation||s.id!==id||s.version<this.cursor)return;
+      if(s.state==='closed'||s.rounds.at(-1)?.[0]?.winner){
+        const row=this.stages.find(stage=>stage.id===s.id);
+        if(row)Object.assign(row,{completed:true,updated:s.updated,version:s.version,state:s.state});
+      }
       this.snapshotAt=Date.now();
       const status=s.state==='closed'?'Архив':this.subscribed?'Подключено':'HTTP · опрос';const changed=s.version!==this.cursor||status!==this.status;
       if(this.tele?.length)s.telemetry=this.tele;this.current=s;this.cursor=s.version;this.status=status;if(changed)this.notify();
