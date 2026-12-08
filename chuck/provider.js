@@ -8,8 +8,8 @@ export class Provider {
     if(remote){await this.catalog()}
     else {const r=await fetch('./demo.json');if(!r.ok)throw Error();for(const frames of await r.json()){this.stages.push(frames[0]);this.frames.set(frames[0].id,frames)}}
     addEventListener('storage',e=>{if(!remote&&e.key===key)this.demoRead()});
-    addEventListener('online',()=>this.tick());addEventListener('offline',()=>{this.status='Нет связи';this.notify()});
-    document.addEventListener('visibilitychange',()=>{if(!document.hidden)this.tick()});
+    addEventListener('online',()=>this.tick(true));addEventListener('offline',()=>{this.closeSocket();this.status='Нет связи';this.notify()});
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)this.tick(true)});
     this.timer=setInterval(()=>this.tick(),4000);
   }
   async catalog(){
@@ -24,7 +24,12 @@ export class Provider {
   async select(id){
     if(id===this.id&&this.current)return;
     this.generation++;this.closeSocket();this.id=id;this.current=null;this.tele=[];this.teleSeq=0;this.cursor=-1;this.status='Подключение';
-    if(remote){await this.refresh();this.listen()}else this.demoRead();
+    if(remote){
+      await this.refresh();
+      if(id!==this.id)return;
+      if(this.current?.state!=='closed')this.listen();
+      this.refreshAvatars();
+    }else this.demoRead();
   }
   readState(){try{return JSON.parse(localStorage.getItem(key))||{}}catch{return {}}}
   demoRead(){const frames=this.frames.get(this.id);if(!frames)return;const local=this.readState()[this.id]||{};
@@ -36,18 +41,38 @@ export class Provider {
     if(action==='play'&&!state.paused){if(state.index>=max)state.index=0;state.playing=!state.playing;state.due=Date.now()+3500}
     if(action==='next'&&!state.paused){state.index=Math.min(max,state.index+1);state.due=Date.now()+3500;if(state.index===max)state.playing=false}
     all[this.id]=state;localStorage.setItem(key,JSON.stringify(all));this.demoRead()}
-  tick(){
+  tick(force=false){
     if(!this.id)return;
     if(remote){
-      if(!navigator.onLine)return;
-      this.refresh();
-      this.refreshTelemetry();
-      if(!this.socket)this.listen();
-      if(!this.catalogAt||Date.now()-this.catalogAt>20000){
-        this.catalogAt=Date.now();
+      if(!navigator.onLine||document.hidden)return;
+      const now=Date.now();
+      if(this.current?.state!=='closed'){
+        if(force||!this.subscribed||now-(this.snapshotAt||0)>45000)this.refresh();
+        if(config.telemetry!==false)this.refreshTelemetry();
+        if(!this.socket)this.listen();
+      }
+      if(!this.catalogAt||now-this.catalogAt>45000){
+        this.catalogAt=now;
         this.catalog().then(changed=>{if(changed)this.notify()}).catch(()=>{});
       }
+      this.refreshAvatars();
     }else if(this.playing&&(this.readState()[this.id]?.due||0)<=Date.now())this.change('next');
+  }
+  async refreshAvatars(){
+    if(!config.avatars||!this.current||this.current.demo)return;
+    const tournament=this.current.tournament;
+    if(this.avatarTournament===tournament&&Date.now()-this.avatarAt<60000)return;
+    this.avatarTournament=tournament;this.avatarAt=Date.now();
+    try{
+      const response=await fetch(cloud+'/avatars?tournament='+encodeURIComponent(tournament),{signal:AbortSignal.timeout(3000)});
+      if(!response.ok)return;
+      const ids=await response.json();
+      if(tournament!==this.current?.tournament)return;
+      const next=new Set(ids);
+      const old=this.avatars||new Set();
+      this.avatars=next;
+      if(old.size!==next.size||ids.some(id=>!old.has(id)))this.notify();
+    }catch{}
   }
   async refreshTelemetry(){const id=this.id,seq=++this.teleSeq;
     if(!this.current||this.current.demo)return;
@@ -65,7 +90,8 @@ export class Provider {
   async refresh(){const id=this.id,gen=this.generation,seq=this.call=(this.call||0)+1;
     try{const r=await fetch(cloud+'/stages/'+encodeURIComponent(id)+'/snapshot',{cache:'no-store',signal:AbortSignal.timeout(6000)});if(!r.ok)throw Error();
       const s=await r.json();if(gen!==this.generation||s.id!==id||s.version<this.cursor)return;
-      const status=this.subscribed?'Подключено':'HTTP · опрос';const changed=s.version!==this.cursor||status!==this.status;
+      this.snapshotAt=Date.now();
+      const status=s.state==='closed'?'Архив':this.subscribed?'Подключено':'HTTP · опрос';const changed=s.version!==this.cursor||status!==this.status;
       if(this.tele?.length)s.telemetry=this.tele;this.current=s;this.cursor=s.version;this.status=status;if(changed)this.notify();
     }catch{if(gen===this.generation&&seq===this.call){this.status=navigator.onLine?'Переподключение':'Нет связи';this.notify()}}}
   closeSocket(){clearInterval(this.heartbeat);this.subscribed=false;if(this.socket){this.socket.onclose=null;this.socket.close();this.socket=null}}
@@ -73,7 +99,7 @@ export class Provider {
     const ws=new WebSocket(config.supabase.replace(/^http/,'ws')+'/realtime/v1/websocket?apikey='+encodeURIComponent(config.publishableKey)+'&vsn=1.0.0');this.socket=ws;let ref=0;
     const send=(t,event,payload)=>ws.send(JSON.stringify({topic:t,event,payload,ref:String(++ref)}));
     ws.onopen=()=>{send(topic,'phx_join',{config:{postgres_changes:[{event:'*',schema:'public',table:'cup_ticks',filter:'stage=eq.'+id}]}});this.heartbeat=setInterval(()=>{if(ws.readyState===1)send('phoenix','heartbeat',{})},25000)};
-    ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.topic!==topic||id!==this.id)return;if(m.event==='phx_reply'&&m.payload.status==='ok'){this.subscribed=true;this.refresh()}if(m.event==='postgres_changes')this.refresh()};
+    ws.onmessage=e=>{const m=JSON.parse(e.data);if(m.topic!==topic||id!==this.id)return;if(m.event==='phx_reply'&&m.payload.status==='ok'){this.subscribed=true;this.refresh()}if(m.event==='postgres_changes')this.refresh().then(()=>{if(this.current?.state==='closed')this.closeSocket()})};
     ws.onclose=()=>{if(this.socket===ws){this.socket=null;this.subscribed=false;clearInterval(this.heartbeat);this.refresh()}};
   }
 }
