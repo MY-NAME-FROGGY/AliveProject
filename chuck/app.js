@@ -16,8 +16,11 @@ const num=v=>v==null?'—':Number(v).toLocaleString('ru-RU');
 const time=v=>v?new Date(v).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'—';
 const date=v=>v?new Date(v).toLocaleString('ru-RU',{timeZoneName:'short'}):'Без ограничения';
 const fmt=id=>modes[id.split('.')[1]]||'';
+function inArchive(){
+ return view==='archive-stage'||(detailViews.has(view)&&(s?.state==='closed'||q?.get('archive')==='1'));
+}
 function url(v,fields={}){
- const inherited=detailViews.has(v)&&s?.state==='closed'?{archive:'1'}:{};
+ const inherited=detailViews.has(v)&&inArchive()?{archive:'1'}:{};
  const scoped=v==='archive'||v==='account'?{}:{stage:provider.id||'chuck.single.1'};
  return '#'+new URLSearchParams({...scoped,view:v,...inherited,...fields}).toString();
 }
@@ -35,7 +38,7 @@ function avatar(id,cls=''){
 }
 const pn=id=>'<a class="profile-link" href="'+e(url('player',{id}))+'">'+avatar(id)+'<span>'+e(players.get(id)?.name||'Участник')+'</span></a>';
 const roundName=i=>['Финал','Полуфинал','Четвертьфинал','1/8 финала'][s.rounds.length-i]||'Раунд '+i;
-const matchState=m=>provider.paused||s.state==='paused'?'Пауза':m.state==='running'&&s.ends&&Date.parse(s.ends)<Date.now()?'Дедлайн истёк':states[m.state]||m.state;
+const matchState=m=>m.winner?(states[m.state]||'Завершена'):provider.paused||s.state==='paused'?'Пауза':m.state==='running'&&s.ends&&Date.parse(s.ends)<Date.now()?'Дедлайн истёк':states[m.state]||m.state;
 function badge(name,cl=''){return '<span class="tag '+cl+'">'+e(name)+'</span>'}
 function crest(i){return '<span class="crest c'+i+'" aria-hidden="true"><i></i></span>'}
 function board(m){
@@ -60,10 +63,55 @@ function air(m,obs=false){
  const recent='<section class="panel"><div class="panel-title"><h2>Последние бои</h2>'+a('battles','Все →')+'</div>'+battleRows(gameList.filter(b=>!obs||!m||b.series===m.id).slice(0,4))+'</section>';
  const grid=s.rounds.length>1?'<section class="panel"><div class="panel-title"><h2>Другие пары</h2>'+a('bracket','Вся сетка →')+'</div>'+bracket(true)+'</section>':'';
  const tele=m&&s.telemetry?.length?'<section class="panel"><h2>Боевые данные</h2>'+m.sides.filter(x=>x.team).map(x=>telemetry(x.team)).join('')+'</section>':'';
- return '<div class="broadcast"><div class="stack">'+board(m)+(obs?'':sim()+grid)+'</div><aside class="stack">'+recent+(obs?'':tele)+'</aside></div>'+(obs?bracket(true):'')
+ return '<div class="broadcast"><div class="stack">'+board(m)+(obs?'':sim()+grid)+'</div><aside class="stack">'+recent+(obs?'':tele)+'</aside></div>'+(obs&&s.rounds.length>1?bracket(true):'')
 }
 function matchCard(m){return '<a class="match" href="'+e(url('series',{id:m.id}))+'"><small>'+e(matchState(m))+'</small>'+m.sides.map(t=>'<span class="'+(t.team&&t.team===m.winner?'winner':'')+'"><b>'+e(t.bye?'Свободный слот':teamName(t.team))+'</b><em>'+t.games+'/'+m.limit+'</em><strong>'+num(t.total)+'</strong></span>').join('')+'</a>'}
-function bracket(compact=false){if(!s.rounds.length)return empty('Сетка ещё не посеяна.');const chosen=Math.min(s.rounds.length,Math.max(1,Number(q.get('round'))||1));return (!compact&&s.rounds.length>1?'<label class="mobile-round">Раунд <select data-filter="round">'+s.rounds.map((_,i)=>opt(String(i+1),roundName(i+1),String(chosen))).join('')+'</select></label>':'')+'<div class="bracket '+(compact?'compact':'')+'">'+s.rounds.map((r,i)=>'<section class="round '+(chosen===i+1?'chosen':'')+'"><h3>'+roundName(i+1)+'</h3><div>'+r.map(matchCard).join('')+'</div></section>').join('')+'</div>'+(!compact?'<details><summary>Текстовая сетка</summary>'+s.rounds.map((r,i)=>'<p>'+roundName(i+1)+'</p><ul>'+r.map(m=>'<li>'+a('series',m.sides.map(x=>(x.bye?'Свободный слот':teamName(x.team))+' '+x.total+' ('+x.games+'/'+m.limit+')').join(' — ')+' · '+matchState(m),{id:m.id})+'</li>').join('')+'</ul>').join('')+'</details>':'')}
+function bracketPortrait(side){
+ const members=teams.get(side.team)?.players||[];
+ return members.length?'<span class="bracket-avatar">'+avatar(members[0])+'</span>':'<span class="bracket-placeholder" aria-hidden="true">·</span>';
+}
+
+function bracketNode(match,level,index){
+ const label='Пара '+match.round+'.'+match.index;
+ const contents=match.sides.map(side=>{
+  const winner=side.team&&side.team===match.winner;
+  const name=side.bye?'Свободный слот':teamName(side.team);
+  return '<span class="bracket-side '+(winner?'bracket-winner':'')+'">'+bracketPortrait(side)+
+   '<span class="bracket-side-label"><b title="'+e(name)+'">'+e(name)+'</b><small>'+side.games+'/'+match.limit+' боёв'+(winner?' · Победитель':'')+'</small></span>'+
+   '<strong>'+num(side.total)+'</strong></span>';
+ }).join('');
+ const slot=(2**level)*index+1;
+ return '<a class="match bracket-node '+(match.winner?'round-winner':'')+'" style="--slot:'+slot+';--span:'+(2**level)+'" href="'+e(url('series',{id:match.id}))+'">'+
+  '<span class="bracket-match-head"><span>'+label+'</span><span>'+e(matchState(match))+'</span></span>'+contents+'</a>';
+}
+
+function roundConnections(level){
+ const links=s.rounds[level].map((match,index)=>{
+  const next=s.rounds[level+1][Math.floor(index/2)];
+  const span=2**level;
+  const y=span*(index+.5);
+  const target=2*span*(Math.floor(index/2)+.5);
+  const active=!!match.winner&&next?.sides.some(side=>side.team===match.winner);
+  return '<span class="bracket-connector '+(active?'advanced':'')+'" style="--from:'+y+';--to:'+target+';--top:'+Math.min(y,target)+';--height:'+Math.abs(y-target)+'"><i></i><i></i><i></i></span>';
+ }).join('');
+ return '<div class="bracket-connectors" aria-hidden="true">'+links+'</div>';
+}
+
+function bracket(compact=false){
+ if(!s.rounds.length)return empty('Сетка появится после посева.');
+ const final=s.rounds.at(-1)[0];
+ if(s.rounds.length===1)return '<div class="bracket-final" aria-label="Графическая сетка финала">'+board(final)+'</div>';
+ const chosen=Math.min(s.rounds.length,Math.max(1,Number(q.get('round'))||1));
+ const tabs=compact?'':'<label class="mobile-round">Раунд <select data-filter="round">'+s.rounds.map((_,i)=>opt(String(i+1),roundName(i+1),String(chosen))).join('')+'</select></label>';
+ const graph=s.rounds.map((round,i)=>{
+  const column='<section class="bracket-column '+(chosen===i+1?'chosen':'')+'" aria-label="'+e(roundName(i+1))+'">'+
+   '<h3>'+e(roundName(i+1))+'</h3><div class="bracket-slots">'+round.map((match,index)=>bracketNode(match,i,index)).join('')+'</div></section>';
+  return column+(i<s.rounds.length-1?roundConnections(i):'');
+ }).join('');
+ return '<div class="bracket-board">'+tabs+'<div class="bracket-scroll '+(compact?'is-compact':'')+'" role="region" aria-label="Графическая турнирная сетка" tabindex="0">'+
+  '<div class="bracket-diagram" style="--slots:'+s.rounds[0].length+'">'+graph+'</div></div>'+
+  (final.winner?'<p class="bracket-champion">Победитель · '+tn(final.winner)+'</p>':'')+'</div>';
+}
 function search(){return '<input type="search" data-filter="search" value="'+e(q.get('search')||'')+'" placeholder="Поиск" aria-label="Поиск">'}
 function ranking(filters=true){
  const rows=s.standings.filter(r=>!filters||r.name.toLowerCase().includes((q.get('search')||'').toLowerCase()));
@@ -108,11 +156,13 @@ function stageControls(){
 const archiveSections={summary:'Итоги',bracket:'Сетка',battles:'Бои',ranking:'Таблица',rules:'Регламент'};
 function archiveList(){
  const filt=q.get('format')||'',term=(q.get('search')||'').trim().toLowerCase();
- const cards=provider.stages.filter(t=>t.state==='closed'&&(!filt||t.id.split('.')[1]===filt)&&t.title.toLowerCase().includes(term));
+ const cards=provider.stages.filter(t=>(t.completed||t.state==='closed')&&(!filt||t.id.split('.')[1]===filt)&&t.title.toLowerCase().includes(term))
+  .sort((a,b)=>(Date.parse(b.updated)||0)-(Date.parse(a.updated)||0)||Number(b.id.split('.')[2])-Number(a.id.split('.')[2]));
  return '<div class="filters">'+search()+'<select data-filter="format" aria-label="Формат">'+opt('','Все форматы',filt)+Object.entries(modes).map(([k,v])=>opt(k,v,filt)).join('')+'</select></div>'+
   (cards.length?'<div class="archive-list">'+cards.map(t=>'<article class="archive"><div>'+badge(fmt(t.id),'gold')+'<p>Этап '+e(t.id.split('.')[2])+'</p><h2>'+e(t.title)+'</h2>'+a('archive-stage','Смотреть итоги →',{stage:t.id},'button')+'</div></article>').join('')+'</div>':empty('В архиве пока нет этапов по этим условиям.'));
 }
 function archiveStage(m){
+ if(s.state!=='closed'&&!m?.winner)return empty('Этап ещё идёт.')+a('air','Открыть эфир →',{stage:s.id},'button');
  const section=Object.hasOwn(archiveSections,q.get('section'))?q.get('section'):'summary';
  const tabs='<nav class="archive-tabs" aria-label="Разделы этапа">'+Object.entries(archiveSections).map(([k,v])=>a('archive-stage',v,{section:k},section===k?'active':'')).join('')+'</nav>';
  const summary=m?board(m)+stats([['Формат',modes[s.mode]],['Зачтено боёв',s.battles.length],['Составов',s.teams.length]]):ranking(false);
@@ -125,7 +175,7 @@ function navHref(key){
  return url(key,{stage});
 }
 function mainNav(){
- const active=view==='archive-stage'||(detailViews.has(view)&&s.state==='closed')?'archive':view;
+ const active=inArchive()?'archive':view;
  return Object.entries(menu).map(([k,n])=>'<a '+(active===k?'class="active" aria-current="page"':'')+' href="'+e(navHref(k))+'">'+n+'</a>').join('');
 }
 function render(){
@@ -137,7 +187,7 @@ function render(){
  document.body.classList.toggle('transparent',view==='obs'&&q.get('bg')==='transparent');
  document.body.style.setProperty('--obs-scale',String(Math.max(.5,Math.min(1.5,Number(q.get('scale'))||1))));
  const title=view==='air'?'Турнирный эфир':view==='archive-stage'?s.title:titles[view]||'Турнир';
- const archiveCrumb=s.state==='closed'&&(view==='archive-stage'||detailViews.has(view))?'<nav class="crumb" aria-label="Путь">'+a('archive','Архив')+(view==='archive-stage'?'<span> / '+e(modes[s.mode])+' · Этап '+s.number+'</span>':'<span> / </span>'+a('archive-stage',s.title))+'</nav>':'';
+ const archiveCrumb=inArchive()?'<nav class="crumb" aria-label="Путь">'+a('archive','Архив')+(view==='archive-stage'?'<span> / '+e(modes[s.mode])+' · Этап '+s.number+'</span>':'<span> / </span>'+a('archive-stage',s.title))+'</nav>':'';
  const header='<header class="site-header"><div class="site-inner"><a class="brand" href="'+e(url('air',{stage:defaultStage()}))+'"><img src="./mark.svg" alt="" width="40" height="40"><span>ТУРНИР <b>ЧАКА</b></span></a><nav class="main-nav" aria-label="Разделы турнира">'+nav+'</nav>'+a('account','Участвовать',{},'join-link')+'</div></header>';
  const tools='<div class="tools">'+((view==='air'||view==='series')?a('obs','Табло OBS',m?{id:m.id}:{},'button'):'')+btn('copy','Копировать ссылку')+'</div>';
  const heading='<div class="heading '+(view==='air'?'hero':view==='archive'?'archive-hero':'')+'"><div>'+archiveCrumb+

@@ -77,3 +77,49 @@ body{background:radial-gradient(ellipse at 42% 0%,#292622 0%,transparent 48%),va
  .site-content .broadcast{grid-template-columns:minmax(0,1fr)}
  .site-content .tools>*{font-size:.76rem;padding:.4rem .52rem}
 }
+
+.bracket-board{background:radial-gradient(ellipse at 75% 15%,#352b20 0%,transparent 55%),#181b20;border:1px solid #3e424b;border-radius:12px}
+.bracket-scroll{overflow:auto;scrollbar-color:#746046 #22252b}
+.bracket-diagram{--band:138px;--column:246px;--gap:43px;--heading:42px;width:max-content;margin:auto;padding:16px;display:flex;align-items:flex-start}
+.bracket-column{width:var(--column);flex:0 0 var(--column)}
+.bracket-column h3{height:var(--heading);display:flex;align-items:center;margin:0;font-size:.81rem;letter-spacing:.07em;color:#e2bf8c}
+.bracket-slots{display:grid;grid-template-rows:repeat(var(--slots),var(--band))}
+.bracket-node{grid-row:var(--slot) / span var(--span);align-self:center;display:grid;gap:0;height:112px;padding:0;overflow:hidden;background:#21252c;border-color:#48505c}
+.bracket-node:hover,.bracket-node:focus-visible{border-color:var(--gold);background:#292c32}
+.bracket-node.round-winner{border-color:#806443}
+.bracket-node .bracket-match-head{height:25px;padding:3px 9px;border-bottom:1px solid #3a404b;display:flex;align-items:center;justify-content:space-between;font-size:.67rem;color:#c5c6cb}
+.bracket-node .bracket-match-head span{display:block;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bracket-node .bracket-side{height:43px;display:grid;grid-template-columns:25px minmax(0,1fr) auto;align-items:center;gap:7px;padding:4px 9px}
+.bracket-node .bracket-side+.bracket-side{border-top:1px solid #343943}
+.bracket-side.bracket-winner{background:#3a3125;color:#ffdb9c}
+.bracket-node .bracket-side-label{display:block;min-width:0;padding:0;line-height:1.13}
+.bracket-side-label b,.bracket-side-label small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bracket-side-label b{font-size:.8rem;margin-bottom:3px}
+.bracket-side-label small{font-size:.67rem}
+.bracket-side strong{color:#f2e7d4;font-size:.86rem;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bracket-node .bracket-avatar,.bracket-node .avatar,.bracket-node .avatar span,.bracket-node .bracket-placeholder{display:grid;place-items:center;padding:0}
+.bracket-node .avatar,.bracket-placeholder{height:24px;width:24px;font-size:.6rem}
+.bracket-placeholder{color:#aaaeb5;border-radius:50%;border:1px solid #545b66}
+.bracket-connectors{position:relative;width:var(--gap);height:calc(var(--slots)*var(--band));margin-top:var(--heading)}
+.bracket-connector{--stroke:#67707d;position:absolute;inset:0;pointer-events:none}
+.bracket-connector.advanced{--stroke:#d9a762}
+.bracket-connector i{position:absolute;background:var(--stroke)}
+.bracket-connector i:nth-child(1){width:50%;height:2px;left:0;top:calc(var(--from)*var(--band))}
+.bracket-connector i:nth-child(2){width:2px;height:calc(var(--height)*var(--band) + 2px);left:50%;top:calc(var(--top)*var(--band))}
+.bracket-connector i:nth-child(3){width:50%;height:2px;right:0;top:calc(var(--to)*var(--band))}
+.bracket-champion{margin:0;padding:12px 16px;border-top:1px solid #42434a;color:#ffcf88;font-weight:650}
+.bracket-final .duel{padding:16px;gap:8px}
+.bracket-final .side{padding:16px 7px;border:1px solid #464a54;border-radius:9px;background:#171b20c2}
+.bracket-final .winning-side{border-color:#ae7c42}
+.bracket-final .vs{color:#e4bf87;font-style:normal}
+@media(max-width:660px){
+ .bracket-board>.mobile-round{margin:0;padding:12px 14px 0;color:#ddd0ba}
+ .bracket-board>.mobile-round select{margin-left:5px}
+ .bracket-scroll:not(.is-compact) .bracket-diagram{width:100%;padding-block:8px}
+ .bracket-scroll:not(.is-compact) .bracket-column{display:none}
+ .bracket-scroll:not(.is-compact) .bracket-column.chosen{display:block;flex:1}
+ .bracket-scroll:not(.is-compact) .bracket-slots{grid-template-rows:none;grid-auto-rows:minmax(112px,auto);gap:10px}
+ .bracket-scroll:not(.is-compact) .bracket-node{grid-row:auto}
+ .bracket-scroll:not(.is-compact) .bracket-connectors{display:none}
+ .bracket-final .duel{padding:10px;gap:4px}
+}
