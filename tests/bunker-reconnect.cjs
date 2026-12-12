@@ -101,7 +101,7 @@ async function main() {
             const page = await context.newPage();
             const alerts = [];
             page.on('dialog', async dialog => { alerts.push(dialog.message()); await dialog.dismiss(); });
-            await page.goto(origin + '/index.html');
+            await page.goto(origin + (legacy ? '/index.html' : '/bunker.html'));
             return { page, context, alerts };
         }
         async function shot(page, name) {

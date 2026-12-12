@@ -1,0 +1,193 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #f0f1f3;
+  background-color: #13151a;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  --page-color: #13151a;
+  --page-glow: #29303c;
+  --page-accent: #bbc3d0;
+  min-height: 100vh;
+  margin: 0;
+  background: radial-gradient(ellipse at 38% 4%, var(--page-glow), transparent 67%) var(--page-color);
+  transition: background-color .25s ease;
+}
+
+body:has(.bunker:is(:hover, :active)),
+body:not(:has(.game-link:is(:hover, :active))):has(.bunker:focus-visible) {
+  --page-color: #17180f;
+  --page-glow: #3a3015;
+  --page-accent: #f0c458;
+}
+
+body:has(.mafia:is(:hover, :active)),
+body:not(:has(.game-link:is(:hover, :active))):has(.mafia:focus-visible) {
+  --page-color: #1b141a;
+  --page-glow: #432529;
+  --page-accent: #efa38d;
+}
+
+body:has(.chuck:is(:hover, :active)),
+body:not(:has(.game-link:is(:hover, :active))):has(.chuck:focus-visible) {
+  --page-color: #171817;
+  --page-glow: #363026;
+  --page-accent: #e4c79a;
+}
+
+.portal {
+  width: min(1120px, calc(100% - 64px));
+  margin: 0 auto;
+  padding: clamp(42px, 11vh, 118px) 0 42px;
+}
+
+.portal-header { margin-bottom: clamp(24px, 5vw, 48px); }
+
+.brand {
+  margin: 0 0 18px;
+  color: var(--page-accent);
+  font-size: .9rem;
+  font-weight: 800;
+  letter-spacing: .22em;
+  transition: color .25s ease;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.4rem, 6.5vw, 5rem);
+  font-weight: 720;
+  line-height: 1;
+  letter-spacing: -.055em;
+}
+
+.game-menu {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.game-link {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto 1fr;
+  gap: 16px;
+  align-items: start;
+  min-height: clamp(220px, 30vw, 320px);
+  padding: clamp(18px, 3vw, 28px);
+  border: 1px solid #525866;
+  border-radius: 16px;
+  color: inherit;
+  background: #222630;
+  text-decoration: none;
+  transition: border-color .2s ease, background-color .2s ease, transform .2s ease;
+}
+
+.game-link::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(0deg, var(--game-surface) 22%, transparent 76%), var(--game-pattern);
+  opacity: 0;
+  content: "";
+  transition: opacity .25s ease;
+}
+
+.bunker {
+  --game-surface: #211f12;
+  --game-accent: #f0c458;
+  --game-pattern: repeating-linear-gradient(128deg, transparent 0 20px, #f3bb3a1c 20px 34px);
+}
+
+.mafia {
+  --game-surface: #291b22;
+  --game-accent: #efa38d;
+  --game-pattern:
+    repeating-linear-gradient(0deg, transparent 0 21px, #dd775422 21px 22px),
+    conic-gradient(from 180deg at 1px 22px, #dd775422 90deg, transparent 0) 0 0 / 64px 44px,
+    conic-gradient(from 270deg at 1px 22px, #dd775422 90deg, transparent 0) 32px 0 / 64px 44px;
+}
+
+.chuck {
+  --game-surface: #26241f;
+  --game-accent: #e4c79a;
+  --game-pattern:
+    repeating-linear-gradient(45deg, transparent 0 34px, #d6bc8e25 34px 35px),
+    repeating-linear-gradient(135deg, transparent 0 34px, #d6bc8e25 34px 35px);
+}
+
+.game-link:is(:hover, :focus-visible, :active) {
+  border-color: var(--game-accent);
+  background-color: var(--game-surface);
+  transform: translateY(-4px);
+}
+
+.game-link:is(:hover, :focus-visible, :active)::before { opacity: 1; }
+
+.game-link:focus-visible {
+  outline: 2px solid var(--game-accent);
+  outline-offset: 4px;
+}
+
+.game-type {
+  align-self: center;
+  color: #bbc3d0;
+  font-size: .8rem;
+  line-height: 1.3;
+}
+
+.game-arrow {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border: 1px solid #545b68;
+  border-radius: 50%;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.game-link:is(:hover, :focus-visible, :active) :is(.game-type, .game-arrow) {
+  color: var(--game-accent);
+  border-color: currentColor;
+}
+
+.game-copy { grid-column: 1 / -1; align-self: end; }
+
+.game-copy h2 {
+  margin: 0 0 8px;
+  font-size: clamp(1.7rem, 4vw, 2.8rem);
+  line-height: 1;
+  letter-spacing: -.035em;
+}
+
+.mafia:is(:hover, :focus-visible, :active) h2 { font-family: Georgia, serif; }
+.bunker:is(:hover, :focus-visible, :active) h2 { font-weight: 850; text-transform: uppercase; }
+.chuck:is(:hover, :focus-visible, :active) h2 { color: var(--game-accent); }
+
+.game-copy p {
+  margin: 0;
+  min-block-size: 2.9em;
+  max-width: 31ch;
+  color: #d3d7de;
+  font-size: .96rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 700px) {
+  .portal { width: calc(100% - 32px); padding-top: 32px; }
+  .game-menu { grid-template-columns: 1fr; gap: 12px; }
+  .game-link { min-height: 0; gap: 10px; }
+  .game-copy h2 { margin-bottom: 5px; }
+  .game-copy p { min-block-size: 0; max-width: 100%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body, .brand, .game-link, .game-link::before { transition: none; }
+  .game-link:is(:hover, :focus-visible, :active) { transform: none; }
+}

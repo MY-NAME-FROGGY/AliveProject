@@ -16,7 +16,7 @@ const fakeDB=()=>{
  page.on('pageerror',e=>errors.push(e.message));
  await page.route('https://cdn.jsdelivr.net/**',route=>route.fulfill({contentType:'text/javascript',body:'('+fakeDB.toString()+')()'}));
  try{
-  await page.goto(`http://127.0.0.1:${server.address().port}/index.html`);
+  await page.goto(`http://127.0.0.1:${server.address().port}/bunker.html`);
   await page.waitForFunction(()=>typeof AliveGame!=='undefined'&&document.querySelector('#app input'));
   assert.equal(await page.evaluate(()=>[...document.querySelectorAll('script[src],link[rel=stylesheet]')].filter(el=>new URL(el.src||el.href).origin===location.origin).every(el=>new URL(el.src||el.href).searchParams.has('v'))),true,'all local assets use content versions');
   assert.deepEqual(await page.evaluate(()=>['л','liters','l','months','days','yesno','ведра'].map(resourceUnitLabel)),['л','л','л','мес.','дн.','да/нет','ведра']);

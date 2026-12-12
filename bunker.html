@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ОСТАТЬСЯ В ЖИВЫХ</title>
+<link rel="stylesheet" href="style.css?v=3817846a7b2c">
+<link rel="stylesheet" href="card-effects.css?v=2f9c3eba9711">
+<link rel="stylesheet" href="compact.css?v=f850cff1cabd">
+<link rel="stylesheet" href="adventure.css?v=e2f5a00bdcc3">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
+<link rel="stylesheet" href="bunker-experience.css?v=31d4a4f0d1cf">
+</head>
+<body>
+<div id="roomConnectionStatus" class="room-connection" role="status" hidden>Переподключение…</div>
+<div class="wrap" id="app">
+  <h1>ОСТАТЬСЯ <span>В ЖИВЫХ</span></h1>
+  <p style="text-align:center;">Загрузка игры...</p>
+</div>
+<div id="aliveEffectModal" class="alive-effect-modal" aria-hidden="true"></div>
+<script src="app.js?v=c8ce6a15e90b"></script>
+<script src="js/effects/effect-engine.js?v=f27bff9b4c2d"></script>
+<script src="js/effects/effect-registry.js?v=39262be39d46"></script>
+<script src="js/ui/effects-ui.js?v=eb031b911321"></script>
+<script src="js/effects/effect-compat.js?v=80df26282674"></script>
+<script src="js/games-nav.js?v=a0b45bd8d135"></script>
+<script src="js/auth.js?v=8445f4bf0275"></script>
+<script src="js/gameplay.js?v=dc899f47c110"></script>
+<script src="js/adventure.js?v=3e49e529de12"></script>
+<script src="js/bunker-review.js?v=8ba22baa5ff4"></script>
+<script src="js/bunker-experience.js?v=c51583fe31e5"></script>
+<script>document.addEventListener('DOMContentLoaded', function () { if (window.AliveEffectsUI) window.AliveEffectsUI.init(); window.AliveGame.boot(); });</script>
+</body>
+</html>
