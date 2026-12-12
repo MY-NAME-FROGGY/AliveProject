@@ -5,6 +5,7 @@ const $=s=>document.querySelector(s),root=$('#app');
 const provider=new Provider(render);
 let q,s,teams,players,gameList,series,view;
 const menu={air:'Эфир',bracket:'Сетка',ranking:'Квалификация',battles:'Бои',archive:'Архив',rules:'Регламент'};
+const portalLink='<a href="/">← Выбор игр</a>';
 const titles={...menu,'archive-stage':'Итоги этапа',series:'Серия',team:'Состав',player:'Участник',battle:'Зачтённый бой',account:'Участие',obs:'Табло'};
 const stageViews=new Set(['air','bracket','ranking','battles','rules']);
 const detailViews=new Set(['series','battle','team','player']);
@@ -176,10 +177,10 @@ function navHref(key){
 }
 function mainNav(){
  const active=inArchive()?'archive':view;
- return Object.entries(menu).map(([k,n])=>'<a '+(active===k?'class="active" aria-current="page"':'')+' href="'+e(navHref(k))+'">'+n+'</a>').join('');
+ return portalLink+Object.entries(menu).map(([k,n])=>'<a '+(active===k?'class="active" aria-current="page"':'')+' href="'+e(navHref(k))+'">'+n+'</a>').join('');
 }
 function render(){
- if(!provider.current){root.innerHTML='<main><h1>Турнир Чака</h1><p>'+e(provider.status)+'</p>'+btn('reload','Повторить подключение')+'</main>';return}
+ if(!provider.current){root.innerHTML='<main>'+portalLink+'<h1>Турнир Чака</h1><p>'+e(provider.status)+'</p>'+btn('reload','Повторить подключение')+'</main>';return}
  const focus=document.activeElement?.dataset?.filter,caret=focus==='search'?document.activeElement.selectionStart:null;
  s=provider.current;q=new URLSearchParams(location.hash.slice(1));view=q.get('view')||'air';if(s.state==='closed'&&stageViews.has(view)){q.set('section',view==='air'?'summary':view);view='archive-stage'}teams=new Map(s.teams.map(t=>[t.id,t]));players=new Map(s.players.map(p=>[p.id,p]));series=s.rounds.flat();gameList=[...s.battles].reverse();const m=series.find(m=>m.id===q.get('id'))||series.find(m=>['running','tie','paused'].includes(m.state))||series.at(-1);
  const nav=mainNav();
@@ -200,8 +201,8 @@ function render(){
  document.title=title+' · Турнир Чака';if(focus){const f=document.querySelector('[data-filter="'+CSS.escape(focus)+'"]');f?.focus();if(caret!=null&&f?.type==='search')f.setSelectionRange(caret,caret)}
 }
 async function route(){const params=new URLSearchParams(location.hash.slice(1)),id=params.get('stage')||defaultStage();
- if(!id){root.innerHTML='<main><h1>Турнир Чака</h1><p>Ожидаем публикацию этапа организатором.</p>'+btn('reload','Проверить снова')+'</main>';return}
- if(!provider.stages.some(t=>t.id===id)){root.innerHTML='<main><h1>Этап не найден</h1><a href="#">К турниру</a></main>';return}await provider.select(id);render()}
+ if(!id){root.innerHTML='<main>'+portalLink+'<h1>Турнир Чака</h1><p>Ожидаем публикацию этапа организатором.</p>'+btn('reload','Проверить снова')+'</main>';return}
+ if(!provider.stages.some(t=>t.id===id)){root.innerHTML='<main>'+portalLink+'<h1>Этап не найден</h1><a href="#">К турниру</a></main>';return}await provider.select(id);render()}
 function filter(el){if(!el.dataset.filter)return;const p=new URLSearchParams(location.hash.slice(1));p.set('view',view);if(view==='archive')p.delete('stage');else p.set('stage',s.id);if(view==='archive-stage')p.set('section',q.get('section')||'summary');p.delete('page');if(el.value)p.set(el.dataset.filter,el.value);else p.delete(el.dataset.filter);history.replaceState(null,'','#'+p);render()}
 root.oninput=ev=>{if(ev.target.type==='search')filter(ev.target)};
 root.onchange=ev=>{if(ev.target.id==='stage')location.hash=url(['series','battle','team','player','obs'].includes(view)?'air':view,{stage:ev.target.value});else if(ev.target.type!=='search')filter(ev.target)};

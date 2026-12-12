@@ -18,8 +18,9 @@ async function main() {
         if (!file.startsWith(root + path.sep)) return res.writeHead(403).end();
         try {
             const body = await fs.readFile(file);
-            const type = { '.html': 'text/html', '.css': 'text/css' }[path.extname(file)] || 'text/plain';
-            res.writeHead(200, { 'Content-Type': type + '; charset=utf-8' }).end(body);
+            const type = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
+                '.svg': 'image/svg+xml', '.webp': 'image/webp' }[path.extname(file)] || 'text/plain';
+            res.writeHead(200, { 'Content-Type': type }).end(body);
         } catch { res.writeHead(404).end(); }
     });
     await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
@@ -76,7 +77,7 @@ async function main() {
             lastBottom = rect.y + rect.height;
         }
         await shot(mobile, 'mobile');
-        for (const game of games.slice(0,2)) {
+        for (const game of games) {
             await mobile.goto(origin);
             const response = mobile.waitForResponse(origin + game.path);
             await mobile.getByRole('link', { name: game.name, exact: true }).tap();
@@ -84,7 +85,27 @@ async function main() {
             await mobile.waitForURL(origin + game.path);
             assert.equal(new URL(mobile.url()).pathname, game.path);
         }
-        console.log('Portal passed: neutral default, three game themes, hover and keyboard focus, 320px touch layout, static destinations and no external assets.');
+        await mobile.getByRole('link', { name: /Выбор игр/ }).tap();
+        await mobile.waitForURL(origin + '/');
+
+        const tournament = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
+        await tournament.route(origin+'/chuck/config.js', route => route.fulfill({
+            contentType: 'text/javascript', body: 'export const config={source:"demo",supabase:"",avatars:false};'
+        }));
+        await tournament.route(origin+'/chuck/demo.json', route => route.fulfill({ json: [[{
+            id: 'chuck.single.1', tournament: 'chuck', mode: 'single', title: 'Тестовый этап',
+            state: 'running', demo: true, rounds: [], teams: [], players: [], battles: [], standings: []
+        }]] }));
+        await tournament.goto(origin+'/chuck/');
+        await tournament.getByRole('heading', { name: 'Турнирный эфир' }).waitFor();
+        const back = tournament.getByRole('navigation', { name: 'Разделы турнира' }).getByRole('link', { name: /Выбор игр/ });
+        assert.equal(await back.getAttribute('href'), '/');
+        const bounds = await back.boundingBox();
+        assert(bounds && bounds.x >= 0 && bounds.x + bounds.width <= 360);
+        await shot(tournament, 'chuck-return-mobile');
+        await back.tap();
+        await tournament.waitForURL(origin+'/');
+        console.log('Portal passed: theme controls, touch layout, three direct destinations and returning from Chuck with or without JavaScript.');
     } finally {
         await browser?.close();
         await new Promise(resolve => server.close(resolve));
