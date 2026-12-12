@@ -65,13 +65,20 @@ async function main() {
                 } else if (rpc === 'alive_action' && args.p_action === 'reveal_bonus' && user === hostId) {
                     property.revealed = true;
                     result.data = { text: propertyText };
+                } else if (rpc === 'alive_moderate' && user === hostId) {
+                    const target = db.players.find(row => row.id === args.p_target && row.room_code === args.p_code);
+                    assert(target);
+                    if (args.p_action === 'mute') target.is_muted = true;
+                    if (args.p_action === 'unmute') target.is_muted = false;
+                    if (args.p_action === 'timeout') target.timeout_until = new Date(Date.now() + args.p_seconds * 1000).toISOString();
+                    if (args.p_action === 'kick') db.players = db.players.filter(row => row !== target);
                 }
                 res.setHeader('Content-Type', 'application/json');
                 return res.end(JSON.stringify(result));
             }
             const file = path.resolve(root, '.' + url.pathname);
             assert(file.startsWith(root + path.sep));
-            const type = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html' }[path.extname(file)] || 'application/octet-stream';
+            const type = { '.js':'text/javascript', '.css':'text/css', '.html':'text/html', '.webp':'image/webp' }[path.extname(file)] || 'application/octet-stream';
             res.setHeader('Content-Type', type);
             res.end(await fs.readFile(file));
         } catch { res.writeHead(404).end(); }
@@ -100,12 +107,17 @@ async function main() {
             });
             const page = await context.newPage();
             const alerts = [];
-            page.on('dialog', async dialog => { alerts.push(dialog.message()); await dialog.dismiss(); });
+            const dialogResponses = [];
+            page.on('dialog', async dialog => {
+                alerts.push(dialog.message());
+                if (dialogResponses.length) await dialog.accept(dialogResponses.shift());
+                else await dialog.dismiss();
+            });
             await page.goto(origin + (legacy ? '/index.html' : '/bunker.html'));
-            return { page, context, alerts };
+            return { page, context, alerts, dialogResponses };
         }
         async function shot(page, name) {
-            if (screenshots) await page.screenshot({ path: path.join(screenshots, 'bunker-' + name + '.png'), fullPage: true });
+            if (screenshots) await page.screenshot({ path: path.join(screenshots, 'bunker-' + name + '.png'), fullPage: true, animations: 'disabled' });
         }
         const home = await open(playerId, false, 'no-preference');
         await home.page.locator('#joinCode').waitFor();
@@ -118,7 +130,17 @@ async function main() {
             assert.equal(await home.page.getByRole('link', { name: 'Выбор игр' }).getAttribute('href'), './');
             const page = home.page;
             const field = page.locator('#joinCode');
-            const form = page.locator('.home-room-grid .panel').last();
+            const form = page.locator('.home-room-grid .panel').filter({ has: field });
+            await page.evaluate(async () => {
+                const image = new Image();
+                image.src = '/assets/bunker-entrance.webp';
+                await image.decode();
+            });
+            await page.setViewportSize({ width: 390, height: 844 });
+            assert((await form.getByRole('button', { name: 'Войти' }).boundingBox()).y < 740);
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            await shot(page, 'entry-mobile');
+            await page.setViewportSize({ width: 1380, height: 900 });
             const button = form.getByRole('button', { name: 'Войти' });
             const fontSize = locator => locator.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
             const defaultHeight = (await form.boundingBox()).height;
@@ -214,13 +236,22 @@ async function main() {
         assert(times.slice(1).some((time, i) => time - times[i] >= 1750 && time - times[i] <= 2300), 'two-second polling observed');
         await shot(player.page, 'after-property');
         await shot(host.page, 'after-host');
-        db.players = [players[0]];
+        room.phase = 'lobby';
+        const lobbyPlayer = host.page.locator('.lobby-player-card').filter({ hasText: 'Игрок' });
+        await lobbyPlayer.getByRole('button', {name:'Мут',exact:true}).click();
+        await lobbyPlayer.getByRole('button', {name:'Размутить',exact:true}).click();
+        await lobbyPlayer.getByRole('button', {name:'Мут',exact:true}).waitFor();
+        host.dialogResponses.push('60');
+        await lobbyPlayer.getByRole('button', {name:'Таймаут',exact:true}).click();
+        await lobbyPlayer.locator('.badge-timeout').waitFor();
+        host.dialogResponses.push('');
+        await lobbyPlayer.getByRole('button', {name:'Кик',exact:true}).click();
         await player.page.locator('#joinCode').waitFor();
         assert.match(player.alerts.at(-1), /Вас исключили/);
         db.rooms = [];
         await host.page.locator('#joinCode').waitFor();
         assert.match(host.alerts.at(-1), /Комната была закрыта/);
-        console.log('Bunker: two isolated browsers, one shared fixture; room/player failure, recovery, reveal, stable cards, closure and removal passed.');
+        console.log('Bunker: sync, recovery, stable cards and lobby mute, unmute, timeout, kick and closure passed in two browser contexts using one fixture.');
     } finally {
         await browser?.close();
         await new Promise(resolve => server.close(resolve));

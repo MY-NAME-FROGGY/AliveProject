@@ -67,7 +67,17 @@ const fakeDB=()=>{
   assert.deepEqual(rules,[true,false,false]);
   await page.setViewportSize({width:1440,height:900});
   await page.evaluate(()=>{state.playerId=state.room.host_id;state.room.phase='lobby';state.view='lobby';renderLobby();});
-  await page.waitForSelector('#generationSettings');
+  await page.waitForSelector('#generationSettings',{state:'attached'});
+  const lobbySettings=page.locator('#settingsPanel > details');
+  assert.equal(await lobbySettings.getAttribute('open'),null);
+  const lobbyShots=process.env.ALIVE_ARTIFACTS;
+  if(lobbyShots)await page.screenshot({path:path.join(lobbyShots,'bunker-lobby-desktop.png'),fullPage:true});
+  await page.setViewportSize({width:390,height:844});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert((await page.locator('#readyToggleBtn').boundingBox()).y<480,'lobby readiness is above the fold at 390px');
+  if(lobbyShots)await page.screenshot({path:path.join(lobbyShots,'bunker-lobby-mobile.png'),fullPage:true});
+  await page.setViewportSize({width:1440,height:900});
+  await lobbySettings.locator('summary').first().click();
   assert.equal(await page.locator('[data-count-category="goal"]').inputValue(),'1','personal goal defaults to one');
   await page.screenshot({path:path.join(root,'preview-lobby.png'),fullPage:true});
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);

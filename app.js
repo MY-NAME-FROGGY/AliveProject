@@ -825,26 +825,35 @@ function renderHome() {
     stopPolling();
     state.view = 'home'; state.lastRenderedView = 'home';
     document.getElementById('app').innerHTML = `
-        <h1>ОСТАТЬСЯ <span>В ЖИВЫХ</span></h1>
-        <div class="hazard-strip"></div>
-        <div id="db-warning" class="warning"></div>
-        <div class="home-room-grid">
-            <div class="panel">
-                <h2>Создать комнату</h2>
-                <label for="hostName">Имя ведущего</label>
-                <input id="hostName" maxlength="20" autocomplete="nickname">
-                <button class="btn btn-primary" onclick="actionCreateRoom()">Создать</button>
+        <section class="bunker-welcome">
+            <header class="bunker-cover">
+                <nav aria-label="Навигация"><a href="./">← Выбор игр</a></nav>
+                <div>
+                    <p class="bunker-kicker">Бункер</p>
+                    <h1>Остаться<br><span>в живых</span></h1>
+                    <p class="bunker-pitch">Раскройте карты и решите, кому достанется место в убежище.</p>
+                </div>
+            </header>
+            <div class="bunker-access">
+                <div id="db-warning" class="warning"></div>
+                <div class="home-room-grid">
+                    <section class="panel bunker-join">
+                        <h2>Присоединиться</h2>
+                        <label for="joinCode">Код комнаты</label>
+                        <input id="joinCode" placeholder="AB12" maxlength="4" autocapitalize="characters" spellcheck="false">
+                        <label for="joinName">Ваше имя</label>
+                        <input id="joinName" maxlength="20" autocomplete="nickname">
+                        <button class="btn btn-primary" onclick="actionJoinRoom()">Войти</button>
+                    </section>
+                    <section class="panel">
+                        <h2>Создать комнату</h2>
+                        <label for="hostName">Имя ведущего</label>
+                        <input id="hostName" maxlength="20" autocomplete="nickname">
+                        <button class="btn btn-ghost" onclick="actionCreateRoom()">Создать</button>
+                    </section>
+                </div>
             </div>
-            <div class="panel">
-                <h2>Присоединиться</h2>
-                <label for="joinCode">Код комнаты</label>
-                <input id="joinCode" placeholder="AB12" maxlength="4" autocapitalize="characters" spellcheck="false">
-                <label for="joinName">Ваше имя</label>
-                <input id="joinName" maxlength="20" autocomplete="nickname">
-                <button class="btn btn-primary" onclick="actionJoinRoom()">Войти</button>
-            </div>
-        </div>
-        <nav class="home-game-links" aria-label="Навигация"><a href="./">Выбор игр</a></nav>
+        </section>
     `;
     if (!dbConnected) setTimeout(() => showWarning('База данных не подключена. Проверьте ключи в app.js.'), 100);
 }
@@ -858,15 +867,28 @@ function renderLobby() {
     const settings = room.settings || {};
 
     document.getElementById('app').innerHTML = `
-        <h1>ОСТАТЬСЯ <span>В ЖИВЫХ</span></h1>
-        <div class="hazard-strip"></div>
+        <section class="bunker-lobby">
+        <header class="bunker-lobby-cover">
+            <div><p class="bunker-kicker">Бункер</p><h1>Лобби</h1></div>
+            <div class="bunker-room-code">
+                <span>Код для друзей</span>
+                <div class="code-box">${escapeHtml(room.code)}</div>
+            </div>
+        </header>
         <div id="phaseBanner"></div>
+        <div class="lobby-actions">
+            <button class="btn btn-primary" id="readyToggleBtn" onclick="actionToggleReady()"></button>
+            ${isHost ? `<button class="btn btn-danger" onclick="actionStartGame()">Начать игру</button>` : ''}
+            <button class="btn btn-ghost" onclick="actionLeaveRoom()">Выйти в меню Бункера</button>
+        </div>
         <div class="lobby-grid">
             <div class="lobby-col">
-                <div class="panel" style="text-align:center;">
-                    <h3>Код комнаты для друзей:</h3>
-                    <div class="code-box">${room.code}</div>
+                <div class="panel">
+                    <div class="section-title"><h2>Участники</h2><span id="playerCount" class="muted-note"></span></div>
+                    <ul class="player-list" id="playersList"></ul>
                 </div>
+            </div>
+            <div class="lobby-col">
                 <div class="panel">
                     <div class="section-title"><h2>Сценарий</h2>
                         ${isHost ? `<button class="btn btn-ghost btn-sm" onclick="openCatalog()">${room.scenario_id ? 'Сменить' : 'Выбрать'}</button>` : ''}
@@ -875,46 +897,38 @@ function renderLobby() {
                     <div id="scenarioDetailBtn">${(room.scenario_id && isHost) ? `<button class="btn btn-ghost btn-sm" onclick="openScenarioDetail('${room.scenario_id}')">Подробнее</button>` : ''}</div>
                 </div>
                 <div class="panel" id="settingsPanel">
-                    <h2>Настройки игры</h2>
-                    <div id="settingsContent">${isHost ? renderSettingsEditable(settings) : renderSettingsReadonly(settings)}</div>
+                    <details>
+                        <summary>Настройки игры</summary>
+                        <div id="settingsContent">${isHost ? renderSettingsEditable(settings) : renderSettingsReadonly(settings)}</div>
+                    </details>
                 </div>
-            </div>
-            <div class="lobby-col">
                 <div class="panel">
                     <details>
-                        <summary style="cursor:pointer;"><h2 style="display:inline;">Кастомизация</h2></summary>
+                        <summary>Кастомизация</summary>
                         <p class="muted-note">Аватар и цвета будут видны и в лобби, и за столом в игре.</p>
                         <div id="customizationPicker">${renderCustomizationPicker()}</div>
                     </details>
                 </div>
                 <div class="panel">
                     <details>
-                        <summary style="cursor:pointer;"><h2 style="display:inline;">Выбор места</h2></summary>
+                        <summary>Выбор места</summary>
                         <p class="muted-note">Номер места будет виден рядом с вашим именем в лобби и в игре.</p>
                         <div id="seatPicker">${renderSeatPicker(room)}</div>
                     </details>
-                </div>
-                <div class="panel">
-                    <div class="section-title"><h2>Участники</h2><span id="playerCount" class="muted-note"></span></div>
-                    <ul class="player-list" id="playersList"></ul>
                 </div>
                 <div class="panel">
                     <h2>Чат</h2>
                     <div class="chat-box">
                         <div class="chat-messages" id="chatMessages"></div>
                         <div class="chat-input-row">
-                            <input id="chatInput" placeholder="Сообщение..." onkeydown="handleChatKey(event)">
-                            <button class="btn btn-primary btn-sm" onclick="actionSendChat()">➤</button>
+                            <input id="chatInput" aria-label="Сообщение в чат" placeholder="Сообщение..." onkeydown="handleChatKey(event)">
+                            <button class="btn btn-primary btn-sm" aria-label="Отправить сообщение" onclick="actionSendChat()">➤</button>
                         </div>
                     </div>
                 </div>
             </div>
         </div>
-        <div class="lobby-actions">
-            <button class="btn btn-primary" id="readyToggleBtn" onclick="actionToggleReady()"></button>
-            ${isHost ? `<button class="btn btn-danger" onclick="actionStartGame()">Начать игру</button>` : ''}
-            <button class="btn btn-ghost" onclick="actionLeaveRoom()">← Выйти в меню</button>
-        </div>
+        </section>
     `;
 
     if (room.scenario_id) loadScenarioSummary(room.scenario_id);
@@ -1108,7 +1122,7 @@ function updateLobbyDynamic() {
 
     const readyBtn = document.getElementById('readyToggleBtn');
     if (readyBtn && me) {
-        readyBtn.textContent = me.is_ready ? 'Я готов ✔ (нажми, чтобы отменить)' : 'Не готов (нажми, когда будешь готов)';
+        readyBtn.textContent = me.is_ready ? 'Отменить готовность' : 'Я готов';
         readyBtn.className = 'btn ' + (me.is_ready ? 'btn-ghost' : 'btn-primary');
     }
 

@@ -33,3 +33,105 @@ body[data-density=compact] .in-session #myCardPanel .prop-list li{padding:6px 8p
   body[data-density=compact] .home-room-grid{gap:6px}
   body[data-density=compact] .home-room-grid input{min-height:44px}
 }
+
+.bunker-welcome{
+  display:grid;
+  grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);
+  gap:20px;
+  width:min(1200px,100%);
+  margin:clamp(12px,5vh,48px) auto 28px;
+}
+.bunker-cover,.bunker-lobby-cover{
+  border:1px solid #6c6045;
+  border-radius:14px;
+  background:#242319;
+}
+.bunker-cover{
+  display:flex;
+  flex-direction:column;
+  justify-content:space-between;
+  gap:72px;
+  padding:clamp(24px,4vw,48px);
+  background:
+    linear-gradient(0deg,#15150ff5 0%,#18171076 40%,#18171024 65%,#19181097 100%),
+    url("assets/bunker-entrance.webp") 46% center / cover,
+    #242319;
+}
+.bunker-cover nav a{color:#f5e8c9;text-underline-offset:4px;padding-block:6px}
+.bunker-kicker{
+  color:var(--hazard);
+  font-size:.78rem;
+  font-weight:800;
+  letter-spacing:.14em;
+  text-transform:uppercase;
+}
+.bunker-cover h1{
+  color:#fff7e2;
+  font-size:clamp(2.6rem,6.1vw,5.1rem);
+  line-height:.98;
+  text-align:left;
+  margin:10px 0 15px;
+}
+.bunker-cover h1 span{color:#f1bf59}
+.bunker-pitch{max-width:34ch;color:#f5e8c9;line-height:1.55}
+.bunker-access{align-self:center;min-width:0}
+.bunker-welcome .home-room-grid{grid-template-columns:1fr;gap:12px}
+.bunker-welcome .home-room-grid .panel{
+  margin:0;
+  padding:clamp(16px,2.4vw,28px);
+  border-radius:12px;
+  border-color:#55503a;
+  background:#23251c;
+}
+.bunker-welcome .home-room-grid .bunker-join{border-color:#9b7938}
+.bunker-welcome .home-room-grid h2{margin-bottom:10px;font-size:1.28rem}
+.bunker-welcome .home-room-grid .btn{min-height:44px}
+.bunker-welcome :is(input,button,a):focus-visible{outline:2px solid #f1bf59;outline-offset:3px}
+body[data-density=compact] .bunker-welcome .home-room-grid .panel{padding:10px 14px}
+body[data-density=compact] .bunker-welcome .home-room-grid h2{margin-bottom:4px}
+
+.bunker-lobby-cover{
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px 20px;
+  min-height:108px;
+  padding:16px clamp(14px,3vw,30px);
+  background:
+    linear-gradient(90deg,#1b1c12 7%,#211f15bd 54%,#15150edb 100%),
+    url("assets/bunker-entrance.webp") center 48% / cover,
+    #242319;
+}
+[data-theme="medieval"] .bunker-lobby-cover{background:linear-gradient(120deg,#302539,#4a3428)}
+.bunker-lobby-cover h1{margin:2px 0 0;font-size:clamp(1.7rem,3.8vw,2.6rem);color:var(--paper)}
+.bunker-room-code{font-size:.77rem;color:var(--paper)}
+.bunker-room-code .code-box{margin:4px 0 0;padding:4px 10px;font-size:1.25rem}
+.bunker-lobby .lobby-actions{
+  position:relative;
+  bottom:auto;
+  margin:10px 0;
+  padding:10px;
+  border:1px solid var(--border,#53573a);
+  border-radius:10px;
+  z-index:auto;
+}
+.bunker-lobby .lobby-actions .btn{min-height:44px}
+.bunker-lobby .lobby-grid{gap:14px;align-items:start}
+.bunker-lobby .lobby-grid .panel{border-radius:10px}
+.bunker-lobby .lobby-grid .section-title{align-items:center;margin-bottom:8px}
+.bunker-lobby #playerCount{font-variant-numeric:tabular-nums;color:var(--paper)}
+.bunker-lobby .player-name{overflow-wrap:anywhere}
+.bunker-lobby .lobby-player-card > span:first-child{min-width:0;flex-wrap:wrap}
+.bunker-lobby .lobby-col{min-width:0}
+.bunker-lobby .resource-row{grid-template-columns:auto minmax(0,1.5fr) minmax(0,1fr) minmax(0,.8fr)!important}
+.bunker-lobby .resource-row :is(input,select){min-width:0}
+@media(max-width:760px){
+  .bunker-welcome{grid-template-columns:1fr;gap:12px;margin:6px auto 16px}
+  .bunker-cover{min-height:210px;gap:18px;padding:18px}
+  .bunker-cover h1{font-size:clamp(2.2rem,10vw,3.5rem);margin-bottom:8px}
+  .bunker-pitch{font-size:.88rem}
+  .bunker-lobby .lobby-grid{display:flex;flex-direction:column}
+  .bunker-lobby .lobby-col{width:100%}
+  .bunker-lobby .lobby-actions .btn{flex:1 1 auto}
+}
