@@ -83,3 +83,99 @@ button{background:#392b2b;border-radius:7px}.primary{background:#b85743;color:#f
  #phasePrimary{grid-column:1/-1}
  #phasePrimary button{padding:7px 10px;font-size:.8rem}
 }
+
+.mafia-welcome{
+ display:grid;
+ grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);
+ gap:18px;
+ width:min(1220px,calc(100% - 48px));
+ max-width:none;
+ padding:0;
+ margin:clamp(16px,5vh,48px) auto 32px;
+}
+.mafia-cover{
+ display:flex;
+ flex-direction:column;
+ justify-content:flex-end;
+ min-height:440px;
+ padding:clamp(22px,4vw,48px);
+ border:1px solid #77493e;
+ border-radius:16px;
+ background:
+  linear-gradient(0deg,#180e16f5,#25131d74 45%,#22111916 76%),
+  url("../assets/mafia-night-street.webp") 48% center / cover,
+  #261a21;
+}
+.mafia-cover .eyebrow{color:#ffd1ae;font-size:.76rem;text-transform:uppercase}
+.mafia-cover h1{
+ color:#fff1dd;
+ margin:10px 0 0;
+ font-size:clamp(2.5rem,5.7vw,5.15rem);
+ line-height:1;
+}
+.mafia-cover h1 em{color:#ffb29c}
+.mafia-welcome .entry-card{
+ min-width:0;
+ align-self:center;
+ max-width:none;
+ padding:clamp(16px,2.6vw,32px);
+ border-color:#795047;
+ background:linear-gradient(145deg,#2c2025,#201a22);
+}
+.mafia-welcome .entry-card h2{margin-bottom:14px;font-size:1.55rem;letter-spacing:-.02em}
+.mafia-welcome .entry-actions{grid-template-columns:1fr;gap:8px}
+.mafia-welcome .entry-actions .create-room{justify-self:start}
+.mafia-welcome .entry-card :is(.join-row input,.entry-actions button){min-height:44px}
+.mafia-welcome .entry-card > label,.mafia-welcome .join-row label{color:#f3dccd}
+.mafia-welcome .entry-card > .panel,
+.mafia-welcome .entry-card .sound-settings{margin-block:8px;padding:12px 14px}
+.mafia-welcome .entry-card .intro{margin-top:12px;font-size:.88rem}
+.mafia-welcome .quick-guide{grid-template-columns:1fr;gap:6px;margin-bottom:0}
+.mafia-welcome .quick-guide article{padding:8px 10px}
+.mafia-welcome .join-row{gap:6px}
+.mafia-welcome :is(input,button,summary):focus-visible{outline:2px solid #ffd1ae;outline-offset:3px}
+
+#lobbyControls:empty{display:none}
+#lobbyControls:not(:empty){
+ display:grid;
+ grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));
+ gap:8px;
+ margin-bottom:12px;
+}
+#lobbyControls > #toolbar{grid-column:1/-1}
+#lobbyControls > #settings:empty{display:none}
+#lobbyControls .panel{margin:0;padding:10px 12px}
+.workspace[data-phase="lobby"] .phase-bar{
+ position:relative;
+ min-height:96px;
+ grid-template-columns:minmax(0,1fr) auto;
+ padding:12px 18px;
+ background:
+  linear-gradient(100deg,#24181ffd 2%,#21171efa 40%,#361e2aae),
+  url("../assets/mafia-night-street.webp") center 51% / cover,
+  #24181f;
+}
+.workspace[data-phase="lobby"] .phase-bar h2{font:clamp(1.45rem,3.8vw,2.4rem)/1.04 Georgia,serif}
+.workspace[data-phase="lobby"] .room-code{color:#ffe0c4;border-color:#a5715a;background:#21151de8}
+.workspace[data-phase="lobby"] .lobby-summary{margin:8px 0;border-color:#73534b}
+.workspace[data-phase="lobby"] #toolbar{
+ margin:0;
+ padding:10px 12px;
+ border:1px solid #68473f;
+ border-radius:10px;
+ background:#221a21;
+}
+.workspace[data-phase="lobby"] #toolbar button{min-height:40px}
+.workspace[data-phase="lobby"] .camera-frame{aspect-ratio:16/10}
+.workspace[data-phase="lobby"] .video-slot video{object-fit:contain;background:#151217}
+@media(max-width:760px){
+ .mafia-welcome{grid-template-columns:1fr;width:calc(100% - 28px);gap:10px;margin-top:12px}
+ .mafia-cover{min-height:205px;padding:18px}
+ .mafia-cover h1{font-size:clamp(2.25rem,8vw,3.5rem)}
+ .mafia-welcome .entry-card{padding:16px}
+ .workspace[data-phase="lobby"] .phase-bar{padding:9px 10px}
+ .workspace[data-phase="lobby"] .lobby-summary ol{display:flex}
+ .workspace[data-phase="lobby"] .lobby-summary li{padding:4px 8px}
+ .workspace[data-phase="lobby"] #toolbar{gap:6px;padding:8px}
+ .workspace[data-phase="lobby"] #toolbar button{flex:1 1 auto;padding-inline:8px}
+}
