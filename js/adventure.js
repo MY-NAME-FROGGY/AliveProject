@@ -34,15 +34,13 @@
     }
     const own=app.querySelector('#myCardPanel');
     if(own){const color=playerOutline(state.players.find(p=>p.id===state.playerId));if(own.style.getPropertyValue('--player-outline')!==color)own.style.setProperty('--player-outline',color);}
-    let note=app.querySelector('#adventurePoolNote');
-    const anchor=state.view==='lobby'?app.querySelector('#scenarioSummary'):state.view==='scenarioDetail'?app.querySelector('.panel'):null;
-    if(themed && anchor && !note){note=document.createElement('p');note.id='adventurePoolNote';note.className='muted-note';note.textContent='Набор «Чумная Королева»: 400 случайных характеристик, по 40 в 10 категориях. В каждой — 20 × +1 и 20 × −1. Без готовых персонажей и новых целей; спецусловия — из общей колоды.';anchor.after(note);}
-    if(note&&!themed)note.remove();
+    app.querySelector('#adventurePoolNote')?.remove();
   }
   let queued=false;
   function schedule(){if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;refresh();});}
   new MutationObserver(schedule).observe(document.getElementById('app'),{childList:true,subtree:true});
   w.AliveAdventure={refresh,active};
+  w.addEventListener('pageshow',refresh);
   for(const name of ['renderLobby','renderGameTable','renderScenarioDetail','updateLobbyDynamic','updateGameDynamic']){
     const original=w[name];if(typeof original!=='function')continue;
     w[name]=function(...args){const result=original.apply(this,args);refresh();if(result&&typeof result.then==='function')return result.then(value=>{refresh();return value;});return result;};

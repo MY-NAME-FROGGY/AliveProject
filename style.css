@@ -257,3 +257,13 @@ p.muted-note:only-child, .muted-note:has(> :only-child) {}
 .survivors-list{margin-top:16px; font-size:16px;}
 .survivors-label{display:block; color:#888; font-size:12px; text-transform:uppercase; letter-spacing:0.05em; margin-bottom:4px;}
 .verdict-controls{margin-top:14px; border-top:1px solid #33361f; padding-top:12px;}
+
+.home-room-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;align-items:start}
+.home-room-grid label{display:block;color:var(--paper);font-weight:600;margin:8px 0 4px}
+.home-room-grid .btn{width:100%;margin-top:12px}
+.home-room-grid #joinCode{text-transform:uppercase}
+.home-game-links{margin-top:16px;text-align:right;font-size:.88rem}
+.home-game-links a{color:#b7b190;text-underline-offset:3px}
+.home-game-links a:hover,.home-game-links a:focus-visible{color:var(--hazard)}
+.room-connection{position:fixed;z-index:90;top:10px;right:10px;padding:8px 12px;color:#ffe0a2;background:#201b0e;border:1px solid #d3a026;border-radius:4px;box-shadow:0 3px 14px #0005;pointer-events:none}
+@media(max-width:600px){.home-room-grid{grid-template-columns:minmax(0,1fr);gap:10px}}

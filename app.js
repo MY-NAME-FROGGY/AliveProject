@@ -159,6 +159,7 @@ const state = {
     catalog: [],
     viewingScenario: null,
     pollInterval: null,
+    pollRequest: null,
     countdownTick: null,
     lastSeenSettings: null,
     lastSeenScenarioId: undefined,
@@ -225,13 +226,13 @@ async function dbJoinRoom(code, name) {
 
 async function dbFetchRoom(code) {
     const { data, error } = await supabaseClient.from('rooms').select('*').eq('code', code).maybeSingle();
-    if (error) { console.error(error); return null; }
+    if (error) throw error;
     return data;
 }
 
 async function dbFetchPlayers(code) {
     const { data, error } = await supabaseClient.from('players').select('*').eq('room_code', code).order('created_at');
-    if (error) { console.error(error); return []; }
+    if (error) throw error;
     return data || [];
 }
 
@@ -709,6 +710,22 @@ function startPolling() {
 function stopPolling() {
     if (state.pollInterval) clearInterval(state.pollInterval);
     state.pollInterval = null;
+    state.pollRequest = null;
+    setRoomReconnecting(false);
+}
+
+function setRoomReconnecting(reconnecting) {
+    const status = document.getElementById('roomConnectionStatus');
+    if (status) status.hidden = !reconnecting;
+}
+
+function leaveMissingRoom(message) {
+    saveRoomCode(null);
+    state.room = null;
+    state.players = [];
+    stopPolling();
+    alert(message);
+    renderHome();
 }
 
 // Раньше state.myCardCache обновлялась только когда игрок сам что-то делал в своей панели —
@@ -726,52 +743,60 @@ async function refreshMyCardIfChanged() {
 }
 
 async function pollTick() {
-    if (!state.currentRoomCode) return;
+    const code = state.currentRoomCode;
+    if (!code || state.pollRequest) return;
+    const request = state.pollRequest = {};
+    const playerId = state.playerId;
+    const isCurrent = () => state.pollRequest === request && state.currentRoomCode === code && state.playerId === playerId;
 
-    const room = await dbFetchRoom(state.currentRoomCode);
-    if (!room) {
-        saveRoomCode(null); state.room = null; stopPolling();
-        alert('Комната была закрыта.');
-        renderHome();
-        return;
-    }
+    try {
+        const room = await dbFetchRoom(code);
+        if (!isCurrent()) return;
+        if (!room) return leaveMissingRoom('Комната была закрыта.');
 
-    const players = await dbFetchPlayers(state.currentRoomCode);
-    const me = players.find(p => p.id === state.playerId);
-    if (!me) {
-        saveRoomCode(null); state.room = null; stopPolling();
-        alert('Вас исключили из комнаты.');
-        renderHome();
-        return;
-    }
+        const players = await dbFetchPlayers(code);
+        if (!isCurrent()) return;
+        if (!players.some(p => p.id === playerId)) return leaveMissingRoom('Вас исключили из комнаты.');
 
-    state.room = room;
-    state.players = players;
-
-    const isHost = room.host_id === state.playerId;
-
-    if (isHost && room.phase === 'starting' && room.countdown_ends_at && new Date(room.countdown_ends_at) <= new Date()) {
-        await AliveGame.rpc('alive_start', { p_code: state.currentRoomCode, p_finish: true });
-        Object.assign(room, await dbFetchRoom(state.currentRoomCode));
         state.room = room;
-    }
+        state.players = players;
+        setRoomReconnecting(false);
 
-    state.view = room.phase === 'game' ? 'game' : 'lobby';
-
-    if (state.view === 'lobby') {
-        state.chat = await dbFetchChat(state.currentRoomCode);
-        if (state.lastRenderedView !== 'lobby') { renderLobby(); state.lastRenderedView = 'lobby'; }
-        else updateLobbyDynamic();
-    } else if (state.view === 'game') {
-        const key = room.current_phase + '|' + room.current_round + '|' + (room.defense_index || 0) + '|' + (room.reveal_index || 0);
-        if (state.lastRenderedView !== 'game' || state.lastGameRenderKey !== key) {
-            state.lastGameRenderKey = key;
-            renderGameTable();
-        } else {
-            updateGameDynamic();
-            if (!isHost) await refreshMyCardIfChanged();
+        const isHost = room.host_id === playerId;
+        if (isHost && room.phase === 'starting' && room.countdown_ends_at && new Date(room.countdown_ends_at) <= new Date()) {
+            await AliveGame.rpc('alive_start', { p_code: code, p_finish: true });
+            if (!isCurrent()) return;
+            const started = await dbFetchRoom(code);
+            if (!isCurrent()) return;
+            if (!started) return leaveMissingRoom('Комната была закрыта.');
+            Object.assign(room, started);
         }
-        state.lastRenderedView = 'game';
+
+        state.view = room.phase === 'game' ? 'game' : 'lobby';
+        if (state.view === 'lobby') {
+            const chat = await dbFetchChat(code);
+            if (!isCurrent()) return;
+            state.chat = chat;
+            if (state.lastRenderedView !== 'lobby') { renderLobby(); state.lastRenderedView = 'lobby'; }
+            else updateLobbyDynamic();
+        } else {
+            const key = room.current_phase + '|' + room.current_round + '|' + (room.defense_index || 0) + '|' + (room.reveal_index || 0);
+            if (state.lastRenderedView !== 'game' || state.lastGameRenderKey !== key) {
+                state.lastGameRenderKey = key;
+                renderGameTable();
+            } else {
+                await updateGameDynamic();
+                if (isCurrent() && !isHost) await refreshMyCardIfChanged();
+            }
+            if (isCurrent()) state.lastRenderedView = 'game';
+        }
+    } catch (error) {
+        if (isCurrent()) {
+            setRoomReconnecting(true);
+            console.warn('Не удалось обновить комнату:', error);
+        }
+    } finally {
+        if (state.pollRequest === request) state.pollRequest = null;
     }
 }
 
@@ -790,6 +815,12 @@ function escapeHtml(str) {
 // ==========================================
 // РЕНДЕР: ГЛАВНАЯ
 // ==========================================
+function updateMarkup(element, markup) {
+    if (!element || element._pollMarkup === markup) return;
+    element.innerHTML = markup;
+    element._pollMarkup = markup;
+}
+
 function renderHome() {
     stopPolling();
     state.view = 'home'; state.lastRenderedView = 'home';
@@ -797,17 +828,20 @@ function renderHome() {
         <h1>ОСТАТЬСЯ <span>В ЖИВЫХ</span></h1>
         <div class="hazard-strip"></div>
         <div id="db-warning" class="warning"></div>
-        <div style="display:grid; grid-template-columns:1fr 1fr; gap:20px;">
+        <div class="home-room-grid">
             <div class="panel">
                 <h2>Создать комнату</h2>
-                <input id="hostName" placeholder="Ваше имя (Ведущий)" maxlength="20">
-                <button class="btn btn-primary" style="width:100%; margin-top:10px;" onclick="actionCreateRoom()">Создать</button>
+                <label for="hostName">Имя ведущего</label>
+                <input id="hostName" maxlength="20" autocomplete="nickname">
+                <button class="btn btn-primary" onclick="actionCreateRoom()">Создать</button>
             </div>
             <div class="panel">
                 <h2>Присоединиться</h2>
-                <input id="joinCode" placeholder="Код комнаты (4 буквы/цифры)" maxlength="4" style="text-transform:uppercase;">
-                <input id="joinName" placeholder="Ваше имя" maxlength="20">
-                <button class="btn btn-primary" style="width:100%; margin-top:10px;" onclick="actionJoinRoom()">Войти</button>
+                <label for="joinCode">Код комнаты</label>
+                <input id="joinCode" placeholder="AB12" maxlength="4" autocapitalize="characters" spellcheck="false">
+                <label for="joinName">Ваше имя</label>
+                <input id="joinName" maxlength="20" autocomplete="nickname">
+                <button class="btn btn-primary" onclick="actionJoinRoom()">Войти</button>
             </div>
         </div>
     `;
@@ -1060,7 +1094,7 @@ function updateLobbyDynamic() {
     const me = state.players.find(p => p.id === state.playerId);
 
     const listEl = document.getElementById('playersList');
-    if (listEl) listEl.innerHTML = state.players.map(p => renderPlayerRow(p, room, isHost)).join('');
+    updateMarkup(listEl, state.players.map(p => renderPlayerRow(p, room, isHost)).join(''));
 
     const seatEl = document.getElementById('seatPicker');
     if (seatEl) seatEl.innerHTML = renderSeatPicker(room);
@@ -1336,8 +1370,8 @@ async function fetchRevealedTraits() {
     const { data, error } = await supabaseClient.from('player_cards')
         .select('player_id, category, text')
         .eq('room_code', state.currentRoomCode)
-        .eq('revealed', true);
-    if (error) return {};
+        .eq('revealed', true).order('id');
+    if (error) return null;
 
     const traitsByPlayer = {};
     data.forEach(c => {
@@ -1987,20 +2021,21 @@ async function updateGameDynamic() {
     const myNomination = nominations[state.playerId];
 
     const revealedTraits = await fetchRevealedTraits();
+    if (state.room !== room) return;
 
     const hostP = state.players.find(p => p.id === room.host_id);
     const hostEl = document.getElementById('hostStrip');
     if (hostEl) {
-        hostEl.innerHTML = hostP ? `<div class="host-strip" data-player-id="${escapeHtml(hostP.id)}" style="--player-outline:${playerOutline(hostP)};">
+        updateMarkup(hostEl, hostP ? `<div class="host-strip" data-player-id="${escapeHtml(hostP.id)}" style="--player-outline:${playerOutline(hostP)};">
             ${avatarChip(hostP)}
             <div style="flex:1;"><span class="player-name" style="${nameColorStyle(hostP)}">${hostP.seat_number ? '№' + hostP.seat_number + ' ' : ''}${escapeHtml(hostP.name)}${hostP.id === state.playerId ? ' (Вы)' : ''}</span></div>
             <span class="host-badge">Ведущий</span>
-        </div>` : '';
+        </div>` : '');
     }
 
     const listEl = document.getElementById('gamePlayersList');
-    if (listEl) {
-        listEl.innerHTML = state.players.filter(p => p.id !== room.host_id).map(p => {
+    if (listEl && revealedTraits) {
+        updateMarkup(listEl, state.players.filter(p => p.id !== room.host_id).map(p => {
             const isMe = p.id === state.playerId;
             const isEliminated = p.is_alive === false;
             const isNominated = nominees.includes(p.id);
@@ -2050,7 +2085,7 @@ async function updateGameDynamic() {
                     ${modControls}
                 </div>
             </div>`;
-        }).join('');
+        }).join(''));
     }
 
     loadVoteProgress();
@@ -2605,12 +2640,12 @@ function refreshBunkerList() {
     const revealedBonus = props.filter(p => p.type === 'bonus' && p.revealed && p.available !== false && !blocked.includes(p));
     const activeCount = props.filter(p => p.available !== false && !p.blocked).length;
 
-    bunkerEl.innerHTML = `
+    updateMarkup(bunkerEl, `
         <li style="list-style:none; margin-bottom:8px;"><strong>Вместимость:</strong> ${capacity} чел.</li>
         ${blocked.length ? `<li style="list-style:none; margin-bottom:8px;"><span class="badge badge-timeout">ЗАБЛОКИРОВАНО: ${blocked.length}</span><div class="muted-note" style="font-size:11px; margin-top:4px;">${blocked.map(p => escapeHtml(p.text)).join('<br>')}</div></li>` : ''}
         ${revealedBonus.length ? revealedBonus.map(p => `<li class="bonus"><span class="prop-tag">Бонус</span>${escapeHtml(p.text)}</li>`).join('') : '<li class="muted-note" style="list-style:none;">Пока ничего не открыто.</li>'}
         <li class="muted-note" style="list-style:none; margin-top:6px;">Активных свойств: ${activeCount}</li>
-    `;
+    `);
 }
 
 async function hostStartTimer() {
@@ -3107,18 +3142,8 @@ function handleChatKey(e) { if (e.key === 'Enter') actionSendChat(); }
 // ==========================================
 async function init() {
     if (state.currentRoomCode && dbConnected) {
-        const room = await dbFetchRoom(state.currentRoomCode);
-        if (room) {
-            const players = await dbFetchPlayers(state.currentRoomCode);
-            const me = players.find(p => p.id === state.playerId);
-            if (me) {
-                state.room = room; state.players = players;
-                state.lastRenderedView = null;
-                startPolling();
-                return;
-            }
-        }
-        saveRoomCode(null);
+        startPolling();
+        return;
     }
     renderHome();
 }
