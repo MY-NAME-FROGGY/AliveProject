@@ -26,7 +26,11 @@ const fakeDB=()=>{
 
  await page.waitForSelector('body.host-authorized');await page.waitForSelector('#auditLog',{state:'attached'});
  assert.equal(await page.locator('.game-main').isVisible(),false);assert.equal(await page.locator('#hostMasterPanel').isVisible(),true);
+ const sizing=()=>page.locator('.phase-toolbar').evaluate(el=>({padding:parseFloat(getComputedStyle(el).paddingTop),inputFont:parseFloat(getComputedStyle(el.querySelector('input')).fontSize)}));
+ const initialSizing=await sizing();
  await page.locator('#bunkerPreferences summary').click();await page.locator('#bunkerDensity').selectOption('compact');await page.locator('#bunkerLarge').check();assert.equal(await page.locator('body').getAttribute('data-density'),'compact');
+ const compactSizing=await sizing();
+ assert(compactSizing.padding<initialSizing.padding&&compactSizing.inputFont>initialSizing.inputFont,'preferences change the host controls');
  await page.screenshot({path:path.join(root,'preview-host-workspace.png'),fullPage:true});
  await page.setViewportSize({width:390,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await page.screenshot({path:path.join(root,'preview-host-workspace-mobile.png'),fullPage:true});
  assert.deepEqual(errors,[]);console.log('Host workspace passed: owner controls, separate route, preferences and mobile fit.');

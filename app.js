@@ -844,6 +844,7 @@ function renderHome() {
                 <button class="btn btn-primary" onclick="actionJoinRoom()">Войти</button>
             </div>
         </div>
+        <nav class="home-game-links" aria-label="Навигация"><a href="./">Выбор игр</a></nav>
     `;
     if (!dbConnected) setTimeout(() => showWarning('База данных не подключена. Проверьте ключи в app.js.'), 100);
 }

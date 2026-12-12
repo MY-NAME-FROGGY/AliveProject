@@ -1,13 +1,45 @@
 (function(w){
  'use strict';
  const $=id=>document.getElementById(id),esc=s=>escapeHtml(String(s??''));
- const standalone=/\/host\.html$/.test(location.pathname),prefs=(()=>{try{return JSON.parse(localStorage.getItem('bunkerPreferences')||'{}');}catch{return {};}})();
+ const standalone=/\/host\.html$/.test(location.pathname);
+ const prefs=(()=>{try{return {...JSON.parse(localStorage.getItem('bunkerPreferences'))};}catch{return {};}})();
  let comboCode='',combos=[],comboAt=0,comboPromise=null,scheduled=false,lastGuide='',guideNode=null,routeContext='';
  const routesEnabled=()=>isHost()&&roomUsesRoutes(state.room);
  const contextKey=()=>[state.currentRoomCode,state.room?.scenario_id,state.room?.card_mode,state.playerId,state.room?.host_id].join(':');
  const isHost=()=>!!state.room&&state.room.host_id===state.playerId;
- function preferences(){document.body.dataset.density=prefs.density||'comfortable';document.body.classList.toggle('quiet-motion',!!prefs.quiet);document.documentElement.style.setProperty('--read-scale',prefs.large?'1.12':'1');}
- function controls(){if($('bunkerPreferences'))return;const el=document.createElement('details');el.id='bunkerPreferences';el.className='experience-preferences';el.innerHTML=`<summary>Вид и удобство</summary><label>Плотность <select id="bunkerDensity"><option value="comfortable">Удобная</option><option value="compact">Компактная</option></select></label><label><input id="bunkerLarge" type="checkbox"> Увеличить текст</label><label><input id="bunkerQuiet" type="checkbox"> Меньше анимации</label><p>Оформление сохраняется на этом устройстве. Цвет карточки меняется в лобби.</p>`;document.body.append(el);$('bunkerDensity').value=prefs.density||'comfortable';$('bunkerLarge').checked=!!prefs.large;$('bunkerQuiet').checked=!!prefs.quiet;el.addEventListener('change',()=>{prefs.density=$('bunkerDensity').value;prefs.large=$('bunkerLarge').checked;prefs.quiet=$('bunkerQuiet').checked;localStorage.setItem('bunkerPreferences',JSON.stringify(prefs));preferences();});}
+ function preferences(){
+  document.body.dataset.density=prefs.density==='compact'?'compact':'comfortable';
+  document.body.classList.toggle('quiet-motion',!!prefs.quiet);
+  document.documentElement.classList.toggle('bunker-large-text',!!prefs.large);
+ }
+ function controls(){
+  if($('bunkerPreferences'))return;
+  const el=document.createElement('details');
+  el.id='bunkerPreferences';
+  el.className='experience-preferences';
+  el.innerHTML=`<summary>Вид и удобство</summary>
+    <label>Плотность <select id="bunkerDensity"><option value="comfortable">Удобная</option><option value="compact">Компактная</option></select></label>
+    <label><input id="bunkerLarge" type="checkbox"> Увеличить текст</label>
+    <label><input id="bunkerQuiet" type="checkbox"> Меньше анимации</label>
+    <p>Настройки действуют на входе и в партии.</p>
+    <p id="bunkerPrefsStatus" role="status" hidden></p>`;
+  document.body.append(el);
+  $('bunkerDensity').value=document.body.dataset.density;
+  $('bunkerLarge').checked=!!prefs.large;
+  $('bunkerQuiet').checked=!!prefs.quiet;
+  el.addEventListener('change',()=>{
+   prefs.density=$('bunkerDensity').value;
+   prefs.large=$('bunkerLarge').checked;
+   prefs.quiet=$('bunkerQuiet').checked;
+   preferences();
+   try{localStorage.setItem('bunkerPreferences',JSON.stringify(prefs));}
+   catch{
+    const status=$('bunkerPrefsStatus');
+    status.textContent='Браузер заблокировал сохранение. Сейчас настройки применены.';
+    status.hidden=false;
+   }
+  });
+ }
  function guide(){if(!state.room||!['game','lobby'].includes(state.view))return;const me=state.players.find(p=>p.id===state.playerId),r=state.room;let title='',text='';
   if(state.view==='lobby'){title='До начала партии';text=isHost()?'Выберите сценарий, состав колоды и число мест. После готовности игроков начните партию.':'Выберите внешний вид, проверьте настройки и подтвердите готовность.';}
   else if(isHost()){title='Вы управляете партией';text=roomUsesRoutes(r)?'Таймер и переход этапа — сверху. Карты, ресурсы и связки — в рабочем месте ведущего.':'Таймер и переход этапа — сверху. Карты и ресурсы — в рабочем месте ведущего.';}

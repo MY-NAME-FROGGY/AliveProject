@@ -82,8 +82,8 @@ async function main() {
     try {
         browser = await chromium.launch({ channel: 'chrome', headless: true });
         const origin = 'http://127.0.0.1:' + server.address().port;
-        async function open(id, inRoom) {
-            const context = await browser.newContext({ viewport: { width: 1380, height: 900 }, reducedMotion: 'reduce' });
+        async function open(id, inRoom, reducedMotion = 'reduce') {
+            const context = await browser.newContext({ viewport: { width: 1380, height: 900 }, reducedMotion });
             await context.addInitScript(({ id, inRoom, roomCode }) => {
                 if (sessionStorage.getItem('bunker-initialized')) return;
                 sessionStorage.setItem('bunker-initialized', '1');
@@ -107,21 +107,72 @@ async function main() {
         async function shot(page, name) {
             if (screenshots) await page.screenshot({ path: path.join(screenshots, 'bunker-' + name + '.png'), fullPage: true });
         }
-        const home = await open(playerId, false);
+        const home = await open(playerId, false, 'no-preference');
         await home.page.locator('#joinCode').waitFor();
         await shot(home.page, legacy ? 'before-home' : 'after-home');
         if (!legacy) {
             assert.equal(await home.page.getByLabel('Код комнаты').count(), 1);
             assert.equal(await home.page.getByLabel('Имя ведущего').count(), 1);
             assert.equal(await home.page.getByLabel('Ваше имя', { exact: true }).count(), 1);
-            assert(await home.page.locator('#mafiaLink').evaluate(el =>
-                !!(document.getElementById('joinName').compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING)));
+            assert.equal(await home.page.getByRole('link', { name: /Мафия/ }).count(), 0);
+            assert.equal(await home.page.getByRole('link', { name: 'Выбор игр' }).getAttribute('href'), './');
+            const page = home.page;
+            const field = page.locator('#joinCode');
+            const form = page.locator('.home-room-grid .panel').last();
+            const button = form.getByRole('button', { name: 'Войти' });
+            const fontSize = locator => locator.evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+            const defaultHeight = (await form.boundingBox()).height;
+            const defaultFont = await fontSize(field);
+            const label = page.locator('label[for="joinCode"]');
+            const defaultLabel = await fontSize(label);
+            assert.notEqual(await form.evaluate(el => getComputedStyle(el).animationName), 'none');
+            assert.notEqual(await button.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+            await page.locator('#bunkerPreferences summary').click();
+            await page.locator('#bunkerDensity').selectOption('compact');
+            assert((await form.boundingBox()).height < defaultHeight - 20, 'compact fits the entry form into visibly less space');
+            await shot(page, 'entry-compact');
+            await page.locator('#bunkerLarge').check();
+            assert((await fontSize(field)) > defaultFont, 'entry input text grows');
+            assert((await fontSize(label)) > defaultLabel, 'entry label grows');
+            await page.locator('#bunkerQuiet').check();
+            assert.equal(await form.evaluate(el => getComputedStyle(el).animationName), 'none');
+            assert.equal(await button.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+            await shot(page, 'entry-preferences');
+            await page.reload();
+            await field.waitFor();
+            assert((await fontSize(field)) > defaultFont);
+            assert.equal(await page.locator('body').getAttribute('data-density'), 'compact');
+            assert.equal(await button.evaluate(el => getComputedStyle(el).transitionDuration), '0s');
+            await page.setViewportSize({ width: 360, height: 800 });
+            await page.locator('#bunkerPreferences summary').click();
+            assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            const mobileForm = await form.boundingBox();
+            const mobileSettings = await page.locator('#bunkerPreferences').boundingBox();
+            assert(mobileSettings.y >= mobileForm.y + mobileForm.height, 'mobile preferences stay below the entry form');
+            await shot(page, 'entry-preferences-mobile');
         }
         await home.context.close();
         const host = await open(hostId, true);
         await host.page.locator('#gamePlayersList .ptable-card').first().waitFor();
         let player = await open(playerId, true);
         await player.page.locator('#gamePlayersList .ptable-card').first().waitFor();
+        if (!legacy) {
+            const card = player.page.locator('#myCardPanel .prop-list li').first();
+            await card.waitFor();
+            const baseline = await card.evaluate(el => {
+                const css = getComputedStyle(el);
+                return { font: parseFloat(css.fontSize), padding: parseFloat(css.paddingTop) };
+            });
+            await player.page.locator('#bunkerPreferences summary').click();
+            await player.page.locator('#bunkerDensity').selectOption('compact');
+            await player.page.locator('#bunkerLarge').check();
+            const adjusted = await card.evaluate(el => {
+                const css = getComputedStyle(el);
+                return { font: parseFloat(css.fontSize), padding: parseFloat(css.paddingTop) };
+            });
+            assert(adjusted.font > baseline.font && adjusted.padding < baseline.padding, 'preferences change the player cards');
+            await player.page.locator('#bunkerPreferences summary').click();
+        }
         for (const table of ['rooms', 'players']) {
             const before = reads.length;
             fault = { table, user: playerId };
