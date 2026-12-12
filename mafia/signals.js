@@ -1,7 +1,8 @@
 (function(w){
  'use strict';
  const recorded=w.MafiaSoundRecordings||{};
- const files={turn:recorded.turn||'01-your-turn.mp3',wake:recorded.wake||'02-wake-up.mp3',warning:recorded.warning||'03-ten-seconds.mp3',sleep:recorded.sleep||'04-sleep.mp3',dawn:recorded.wake||'02-wake-up.mp3'};
+ const fallback={turn:'01-your-turn.mp3',wake:'02-wake-up.mp3',warning:'03-ten-seconds.mp3',sleep:'04-sleep.mp3',dawn:'02-wake-up.mp3'};
+ const files={...recorded,dawn:recorded.wake};
  const labels={turn:'Твой ход',wake:'Просыпаемся',warning:'Осталось десять секунд',sleep:'Засыпаем',dawn:'Город просыпается'};
  const stored=Number(localStorage.getItem('mafiaSignalVolume')??40);
  let volume=Number.isFinite(stored)?Math.max(0,Math.min(100,stored)):40,enabled=localStorage.getItem('mafiaSignals')==='on';
@@ -9,13 +10,30 @@
  const pool=new Map();
  function status(text){const el=document.getElementById('signalStatus');if(el)el.textContent=text;}
  function stop(){generation++;if(delayed){clearTimeout(delayed);delayed=null;}if(current){current.onended=null;current.pause();current.currentTime=0;current=null;}}
+ function makeSound(kind,embedded){
+  const sound=new Audio(embedded?files[kind]:'sounds/'+fallback[kind]);
+  sound.preload='auto';
+  pool.set(kind,{sound,embedded});
+  return {sound,embedded};
+ }
+ function startSound(sound){current=sound;sound.volume=volume/100;sound.currentTime=0;return sound.play();}
  async function play(kind,test=false,repeat=1,after=null){
-  if(!files[kind]||(!test&&!enabled))return;
+  if(!fallback[kind]||(!test&&!enabled))return;
   stop();const ticket=generation;
   if(!volume){status('Громкость сигналов — 0%. Передвиньте ползунок для проверки.');return;}
-  let sound=pool.get(kind);if(!sound){const source=files[kind].startsWith('data:')?files[kind]:'sounds/'+files[kind];sound=new Audio(source);sound.preload='auto';pool.set(kind,sound);}
-  current=sound;sound.volume=volume/100;sound.currentTime=0;
-  try{await sound.play();if(ticket!==generation){if(current!==sound)sound.pause();return;}let remaining=Math.max(0,repeat-1);sound.onended=()=>{if(ticket!==generation)return;if(remaining){sound.currentTime=0;remaining--;sound.play().catch(()=>{});return;}sound.onended=null;if(after)after();};status(test?'Проверка: '+labels[kind]+' · '+volume+'%':'Сигналы включены · '+volume+'%');}
+  let {sound,embedded}=pool.get(kind)||makeSound(kind,files[kind]?.startsWith('data:'));
+  try{
+   try{await startSound(sound);}
+   catch(error){
+    if(ticket!==generation||!embedded||error.name==='NotAllowedError')throw error;
+    sound=makeSound(kind,false).sound;
+    await startSound(sound);
+   }
+   if(ticket!==generation){if(current!==sound)sound.pause();return;}
+   let remaining=Math.max(0,repeat-1);
+   sound.onended=()=>{if(ticket!==generation)return;if(remaining){sound.currentTime=0;remaining--;sound.play().catch(()=>{});return;}sound.onended=null;if(after)after();};
+   status(test?'Проверка: '+labels[kind]+' · '+volume+'%':'Сигналы включены · '+volume+'%');
+  }
   catch(e){if(ticket===generation)status(e.name==='NotAllowedError'?'Нажмите «Проверить звук», чтобы разрешить сигналы.':'Не удалось воспроизвести сигнал. Проверьте подключение и повторите.');}
  }
  function sync(){const toggle=document.getElementById('signalsEnabled');if(toggle)toggle.checked=enabled;const output=document.getElementById('signalVolumeValue');if(output)output.textContent=volume+'%';}

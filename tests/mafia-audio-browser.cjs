@@ -30,6 +30,18 @@ function mediaFixture(){
  try{
   await page.goto(`http://127.0.0.1:${server.address().port}/mafia/index.html`);await page.waitForSelector('#playerName');await page.locator('#playerName').fill('Host');await page.getByRole('button',{name:'Создать комнату',exact:true}).click();
   assert.equal(await page.locator('#audioToggle').isDisabled(),true);assert.match(await page.locator('#audioStatus').innerText(),/подключите камеру/);
+  await page.evaluate(()=>{
+   const OriginalRoom=LivekitClient.Room;
+   LivekitClient.Room=class extends OriginalRoom{
+    constructor(){super();this.localParticipant.setCameraEnabled=async()=>{throw new DOMException('Denied','NotAllowedError');};}
+   };
+   window.restoreCameraPermission=()=>{LivekitClient.Room=OriginalRoom;};
+  });
+  await page.getByRole('button',{name:'Подключить камеру',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Браузер не дал доступ'));
+  assert.equal(await page.locator('#audioToggle').isDisabled(),true);
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mafiaMediaRoom')),null);
+  await page.evaluate(()=>window.restoreCameraPermission());
   await page.getByRole('button',{name:'Подключить камеру',exact:true}).click();await page.waitForFunction(()=>!document.querySelector('#audioToggle').disabled);await page.waitForFunction(()=>performance.getEntriesByType('resource').some(r=>r.name.includes('/functions/v1/mafia')));
   assert.equal(await page.locator('#audioToggle').innerText(),'Включить звук');await page.locator('#audioToggle').click();await page.waitForFunction(()=>document.querySelector('#audioToggle').textContent==='Выключить звук');assert.match(await page.locator('#audioStatus').innerText(),/Ожидаем микрофоны/);
   await page.reload();await page.waitForFunction(()=>document.querySelector('button')?.textContent!==undefined&&document.querySelector('#audioToggle')?.textContent==='Выключить звук');await page.waitForFunction(()=>audioRooms.length===1&&audioRooms[0].state==='connected');
@@ -41,6 +53,18 @@ function mediaFixture(){
   await page.locator('#audioToggle').click();assert.equal(await page.evaluate(()=>[...document.querySelectorAll('#audioTracks audio')].every(el=>!el.muted&&el.volume===.35)),true);assert.equal(await page.locator('#audioToggle').getAttribute('aria-pressed'),'true');
   await page.evaluate(()=>{audioRooms[0].canPlaybackAudio=false;audioRooms[0].blocked=true;audioRooms[0].emit('audio');});await page.locator('#audioToggle').click();await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Браузер заблокировал звук'));assert.equal(await page.locator('#audioToggle').innerText(),'Включить звук');
   await page.evaluate(()=>{audioRooms[0].blocked=false;});await page.locator('#audioToggle').click();await page.locator('#audioToggle').click();await page.getByRole('button',{name:'Выключить микрофон',exact:true}).click();assert.equal(await page.evaluate(()=>localStorage.getItem('mafiaMicWanted')),'off');await page.evaluate(()=>window.phaseCameraTrack=audioRooms[0].localParticipant.getTrackPublication('camera').track);
+  await page.evaluate(()=>{
+   const participant=audioRooms[0].localParticipant;
+   const original=participant.setMicrophoneEnabled;
+   participant.setMicrophoneEnabled=async enabled=>{
+    if(enabled)throw new DOMException('Denied','NotAllowedError');
+    return original(enabled);
+   };
+  });
+  await page.getByRole('button',{name:'Включить микрофон',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('Браузер не дал доступ'));
+  assert.equal(await page.evaluate(()=>localStorage.getItem('mafiaMicWanted')),'off');
+  assert.equal(await page.getByRole('button',{name:'Камера подключена',exact:true}).count(),1);
   state.epoch++;await page.waitForTimeout(1800);assert.equal(await page.evaluate(()=>audioRooms.length),1,'game revision keeps the same media session');assert.equal(await page.evaluate(()=>audioRooms[0].localParticipant.getTrackPublication('camera').track===phaseCameraTrack),true,'phase reconnect reuses the active camera track');await page.evaluate(()=>window.addRemoteAudio('after-reconnect'));assert.equal(await page.evaluate(()=>audioTracks.at(-1).volume),0,'mute persists across media reconnect');assert.equal(await page.evaluate(()=>audioRooms[0].localParticipant.isMicrophoneEnabled),false,'disabled microphone stays disabled across phase reconnect');
   state.phase='night';state.round=1;state.epoch++;state.deadline=Date.now()+60000;state.night={actions:{},mafiaVotes:{},bonusVotes:{}};state.players.forEach(p=>p.role='citizen');
   await page.waitForFunction(()=>document.querySelector('#audioToggle').textContent==='Звук недоступен');assert.equal(await page.locator('#audioToggle').isDisabled(),true);await page.evaluate(()=>Mafia.audio());await page.waitForFunction(()=>document.querySelector('#notice').textContent.includes('недоступен по правилам'));
@@ -58,6 +82,6 @@ function mediaFixture(){
   assert.match(await page.locator('#nightNotice').innerText(),/Камеры открыты/);
   assert.equal(await page.evaluate(()=>cameraCaptures),1,'all transitions reuse one camera capture after reload');
   state.phase='day';state.epoch++;await page.waitForFunction(()=>!document.querySelector('#audioToggle').disabled);const dayRooms=await page.evaluate(()=>audioRooms.length);for(const phase of ['nomination','voting','result']){state.phase=phase;state.epoch++;await page.waitForTimeout(1800);assert.equal(await page.evaluate(()=>audioRooms.length),dayRooms,'daytime phase keeps media session');}assert.equal(await page.evaluate(()=>cameraCaptures),1);
-  assert.deepEqual(errors,[]);console.log('Audio browser checks passed: per-participant volume, connection guard, reload recovery, retained camera/mic/sound choices, incoming/future-track mute, autoplay retry, phase reconnect and private night guard.');
+  assert.deepEqual(errors,[]);console.log('Audio browser checks passed: camera and microphone denial, per-participant volume, connection guard, reload recovery, retained camera/mic/sound choices, incoming/future-track mute, autoplay retry, phase reconnect and private night guard.');
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

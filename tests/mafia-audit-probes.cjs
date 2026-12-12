@@ -28,10 +28,12 @@ function mediaFixture(){
   await route.fulfill({json:{game:rules.publicView(state,'p0'),mediaConfigured:true,...(body.op==='media'?{connection:{url:'wss://test.livekit.cloud',token:'test-only',epoch:state.epoch,...(state.settings.cameraMode==='open'?{video:{url:'wss://test.livekit.cloud',token:'test-video',room:rules.mediaPolicy(state,'p0').videoRoom}}:{})}}:{})}});
  });
  try{
- await page.goto('http://127.0.0.1:'+server.address().port+'/mafia/index.html');await page.waitForSelector('#playerName');await page.locator('#playerName').fill('Audit');await page.locator('.entry-actions>.primary').click();
+ await page.goto('http://127.0.0.1:'+server.address().port+'/mafia/index.html');await page.waitForSelector('#playerName');await page.locator('#playerName').fill('Audit');await page.getByRole('button',{name:'Создать комнату',exact:true}).click();
  await page.locator('#toolbar>button').first().click();await page.waitForTimeout(18000);
  console.log(JSON.stringify({probe:'provider_failure_retries_without_user',mediaCalls,notice:await page.locator('#notice').innerText()}));
- await page.screenshot({path:path.join(root,'reports/audit-2026-11-14/01-provider-retry.png'),fullPage:true});
+ const screenshot=path.join(process.env.ALIVE_ARTIFACTS||path.join(root,'reports/audit-2026-11-14'),'01-provider-retry.png');
+ fs.mkdirSync(path.dirname(screenshot),{recursive:true});
+ await page.screenshot({path:screenshot,fullPage:true});
  assert.equal(mediaCalls,3,'At most three automatic attempts');await page.waitForTimeout(6500);assert.equal(mediaCalls,3,'Retry circuit stays stopped');
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

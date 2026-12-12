@@ -59,3 +59,27 @@ button{background:#392b2b;border-radius:7px}.primary{background:#b85743;color:#f
 @media(max-width:700px){.chronicle-panel:not(.expanded) .chronicle-timeline{max-height:65dvh!important}.chronicle-panel.expanded{inset:8px;padding:14px}.chronicle-panel.expanded .chronicle-timeline{grid-template-columns:1fr}.chronicle-heading{align-items:flex-start}.chronicle-heading button{min-width:84px}}
 
 #notice{top:8px;bottom:auto;max-width:min(650px,92vw);z-index:85}body.chronicle-open .transition-cue{display:none}
+
+.entry-card .intro{margin:18px 0 0;font-size:inherit;color:var(--muted)}
+.entry-card .quick-guide{margin:12px 0}
+.device-check video[hidden]{display:none}
+.entry-actions{grid-template-columns:minmax(0,1fr) max-content;align-items:end}
+.join-row{display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:end}
+.join-row label{grid-column:1/-1;color:var(--text);font-size:.875rem}
+.phase-bar{position:sticky;top:0;z-index:16;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px 14px;align-items:center;padding:12px;background:#1a141af7;border:1px solid #68473f;border-radius:10px;box-shadow:0 6px 20px #0005}
+.phase-bar h2{line-height:1.15;overflow-wrap:anywhere}
+.phase-bar .room-actions{min-width:0}
+.phase-bar .phase-clock{white-space:nowrap;min-width:0}
+#phasePrimary button{white-space:nowrap}
+#phaseSignalText,#gameConnection{grid-column:1/-1;margin:0;color:#ffcf9c;font-size:.86rem}
+#gameConnection{color:#ead7ff}
+.host-dock,.wake-banner.sleep-guard{position:static}
+@media(max-width:680px){
+ .entry-actions{grid-template-columns:minmax(0,1fr)}
+ .entry-actions .create-room{justify-self:start}
+ .phase-bar{grid-template-columns:minmax(0,1fr) auto;gap:6px;padding:8px}
+ .phase-bar .eyebrow{margin-bottom:3px;letter-spacing:.065em;line-height:1.3}
+ .phase-bar h2{font-size:18px}
+ #phasePrimary{grid-column:1/-1}
+ #phasePrimary button{padding:7px 10px;font-size:.8rem}
+}
