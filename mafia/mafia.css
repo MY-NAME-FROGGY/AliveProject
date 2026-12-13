@@ -135,16 +135,20 @@ button{background:#392b2b;border-radius:7px}.primary{background:#b85743;color:#f
 .mafia-welcome .join-row{gap:6px}
 .mafia-welcome :is(input,button,summary):focus-visible{outline:2px solid #ffd1ae;outline-offset:3px}
 
-#lobbyControls:empty{display:none}
-#lobbyControls:not(:empty){
+#lobbyControls:empty,#lobbyOptions:empty,#lobbyOptions > #settings:empty{display:none}
+#lobbyControls{margin-bottom:12px}
+#lobbyOptions:not(:empty){
  display:grid;
- grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));
+ grid-template-columns:minmax(0,1fr);
+ align-content:start;
  gap:8px;
- margin-bottom:12px;
+ min-width:0;
 }
-#lobbyControls > #toolbar{grid-column:1/-1}
-#lobbyControls > #settings:empty{display:none}
-#lobbyControls .panel{margin:0;padding:10px 12px}
+#lobbyOptions .panel{margin:0;padding:12px 14px}
+#lobbyOptions .settings-basics select{width:100%;min-width:0}
+#lobbyOptions .signal-test select{flex-basis:160px}
+#lobbyOptions .role-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr))}
+#lobbyOptions .sound-settings{max-width:none}
 .workspace[data-phase="lobby"] .phase-bar{
  position:relative;
  min-height:96px;
@@ -167,7 +171,39 @@ button{background:#392b2b;border-radius:7px}.primary{background:#b85743;color:#f
 }
 .workspace[data-phase="lobby"] #toolbar button{min-height:40px}
 .workspace[data-phase="lobby"] .camera-frame{aspect-ratio:16/10}
+.workspace[data-phase="lobby"] .video-grid:has(> .player-tile:only-child){grid-template-columns:minmax(0,1fr)}
 .workspace[data-phase="lobby"] .video-slot video{object-fit:contain;background:#151217}
+@media(min-width:901px){
+ .workspace[data-phase="lobby"] .layout{
+  grid-template-areas:"table options" "table details";
+  grid-template-columns:minmax(0,1fr) clamp(310px,38%,620px);
+  grid-template-rows:auto minmax(0,1fr);
+  align-items:start;
+  gap:12px 18px;
+ }
+ .workspace[data-phase="lobby"] #mafiaTable{grid-area:table;min-width:0}
+ .workspace[data-phase="lobby"] #lobbyOptions{grid-area:options}
+ .workspace[data-phase="lobby"] .aside{grid-area:details;max-height:none;overflow:visible;padding-right:0}
+ .workspace[data-phase="lobby"] .aside > :is(#myRole:has(> h3),.action-panel,section:has(> #privateInfo)){display:none}
+ .workspace[data-phase="lobby"] .layout:has(#videoGrid > .player-tile:only-child){
+  grid-template-areas:"table options" "details options";
+  grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+ }
+ .workspace[data-phase="lobby"] .video-grid:not(:has(> .player-tile:only-child)){
+  grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+ }
+}
+@media(min-width:1450px){
+ .workspace[data-phase="lobby"] .layout:has(#videoGrid > .player-tile:only-child):has(#settings > details){
+  grid-template-columns:minmax(0,1fr) minmax(0,2fr);
+ }
+ .workspace[data-phase="lobby"] #lobbyOptions:has(#settings > details){
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,390px),1fr));
+ }
+}
+@media(max-width:900px){
+ .layout:not([data-mobile-view="table"]) > #lobbyOptions{display:none}
+}
 @media(max-width:760px){
  .mafia-welcome{grid-template-columns:1fr;width:calc(100% - 28px);gap:10px;margin-top:12px}
  .mafia-cover{min-height:205px;padding:18px}

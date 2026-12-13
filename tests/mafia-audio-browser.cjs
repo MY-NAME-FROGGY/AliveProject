@@ -25,7 +25,7 @@ function mediaFixture(){
  await page.route('https://cdn.jsdelivr.net/npm/livekit-client@**',route=>route.fulfill({contentType:'text/javascript',body:'('+mediaFixture.toString()+')();'}));
  await page.route('**/functions/v1/mafia',async route=>{const body=JSON.parse(route.request().postData());if(body.op==='catalog'){await route.fulfill({json:{roles:rules.ROLES,actions:rules.ACTION_LABELS,mediaConfigured:true}});return;}
   if(body.op==='create')state=rules.joinGame(rules.createGame('ABC234','p0','Host','media'),'p1','Guest');
-  await route.fulfill({json:{game:rules.publicView(state,'p0'),mediaConfigured:true,...(body.op==='media'?{connection:{url:'wss://test.livekit.cloud',token:'test-only',epoch:rules.mediaPolicy(state,'p0').epoch,...(state.settings.cameraMode==='open'?{video:{url:'wss://test.livekit.cloud',token:'test-video',room:rules.mediaPolicy(state,'p0').videoRoom}}:{})}}:{})}});
+  await route.fulfill({json:{game:rules.publicView(state,'p0'),mediaConfigured:true,...(body.op==='media'?{connection:{url:'wss://test.livekit.cloud',token:rules.mediaPolicy(state,'p0').epoch,epoch:rules.mediaPolicy(state,'p0').epoch,...(state.settings.cameraMode==='open'?{video:{url:'wss://test.livekit.cloud',token:'test-video',room:rules.mediaPolicy(state,'p0').videoRoom}}:{})}}:{})}});
  });
  try{
   await page.goto(`http://127.0.0.1:${server.address().port}/mafia/index.html`);await page.waitForSelector('#playerName');await page.locator('#playerName').fill('Host');await page.getByRole('button',{name:'Создать комнату',exact:true}).click();
@@ -75,13 +75,16 @@ function mediaFixture(){
   state.phase='night';state.epoch++;state.wakeOrder=['doctor','clan'];state.wakeIndex=0;state.players[0].role='citizen';state.players[1].role='mafia';
   await page.waitForFunction(()=>document.querySelector('#audioToggle').textContent==='Звук недоступен');
   assert.equal(await page.evaluate(()=>keptCamera===document.querySelector('[data-camera=persistent]')&&keptVideoRoom.state==='connected'),true,'camera stays attached entering night');
+  // The disabled audio label renders before the new media connection finishes.
+  const waitForAudioSession=()=>page.waitForFunction(epoch=>audioRooms.some(r=>r.state==='connected'&&r.token===epoch),rules.mediaPolicy(state,'p0').epoch);
+  await waitForAudioSession();
   const roomCount=await page.evaluate(()=>audioRooms.length);state.wakeIndex=1;state.epoch++;
   await page.waitForTimeout(1800);assert.equal(await page.evaluate(()=>audioRooms.length),roomCount,'civilian remains connected across other role wakes');
   assert.equal(await page.evaluate(()=>audioRooms.filter(r=>r.token==='test-video').length),1,'wake transition does not recreate video room');
   assert.equal(await page.evaluate(()=>keptCamera===document.querySelector('[data-camera=persistent]')&&keptVideoRoom.state==='connected'),true);
   assert.match(await page.locator('#nightNotice').innerText(),/Камеры открыты/);
   assert.equal(await page.evaluate(()=>cameraCaptures),1,'all transitions reuse one camera capture after reload');
-  state.phase='day';state.epoch++;await page.waitForFunction(()=>!document.querySelector('#audioToggle').disabled);const dayRooms=await page.evaluate(()=>audioRooms.length);for(const phase of ['nomination','voting','result']){state.phase=phase;state.epoch++;await page.waitForTimeout(1800);assert.equal(await page.evaluate(()=>audioRooms.length),dayRooms,'daytime phase keeps media session');}assert.equal(await page.evaluate(()=>cameraCaptures),1);
+  state.phase='day';state.epoch++;await page.waitForFunction(()=>!document.querySelector('#audioToggle').disabled);await waitForAudioSession();const dayRooms=await page.evaluate(()=>audioRooms.length);for(const phase of ['nomination','voting','result']){state.phase=phase;state.epoch++;await page.waitForTimeout(1800);assert.equal(await page.evaluate(()=>audioRooms.length),dayRooms,'daytime phase keeps media session');}assert.equal(await page.evaluate(()=>cameraCaptures),1);
   assert.deepEqual(errors,[]);console.log('Audio browser checks passed: camera and microphone denial, per-participant volume, connection guard, reload recovery, retained camera/mic/sound choices, incoming/future-track mute, autoplay retry, phase reconnect and private night guard.');
  }finally{await browser.close();await new Promise(r=>server.close(r));}
 })().catch(e=>{console.error(e);process.exitCode=1;});

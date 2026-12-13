@@ -11,7 +11,7 @@ const {chromium}=require('playwright');
  await page.addInitScript(()=>{if(!navigator.mediaDevices)Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{}});Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>new MediaStream()});});
  await page.route('**/functions/v1/mafia',async route=>{const body=JSON.parse(route.request().postData());if(state?.nightStartsAt&&Date.now()>=state.nightStartsAt)state=rules.advance(state,Date.now());calls.push(body);let result;
   if(body.op==='catalog')result={roles:rules.ROLES,actions:rules.ACTION_LABELS,mediaConfigured:false};
-  else if(body.op==='create'){state=rules.createGame('ABC234','p0',body.name,'media');for(let i=1;i<8;i++)state=rules.joinGame(state,'p'+i,['','Олександр','Марія','Ірина','Тарас','Олена','Микола','Софія'][i]);result={game:rules.publicView(state,'p0'),mediaConfigured:false};}
+  else if(body.op==='create'){state=rules.createGame('ABC234','p0',body.name,'media');result={game:rules.publicView(state,'p0'),mediaConfigured:false};}
   else if(body.op==='settings'){state=rules.changeLobby(state,'p0','settings',body.settings);result={game:rules.publicView(state,'p0')};}
   else if(body.op==='act'){state=rules.act(state,'p0',body.kind,body.targets);result={game:rules.publicView(state,'p0')};}
    else if(body.op==='control'){state=rules.control(state,'p0',body.command,body.epoch,body.seconds);result={game:rules.publicView(state,'p0')};}
@@ -39,8 +39,39 @@ const {chromium}=require('playwright');
   await page.screenshot({path:path.join(root,'preview-mafia-home.png'),fullPage:true});
   await page.locator('#playerName').fill('Софія');await page.getByRole('button',{name:'Создать комнату',exact:true}).click();await page.waitForSelector('#videoGrid .player-tile');
   assert.equal(await page.locator('#lobbyControls > #toolbar').count(),1);
-  assert.equal(await page.locator('#lobbyControls > #settings').count(),1);
+  assert.equal(await page.locator('.player-tile').count(),1);
+  await page.setViewportSize({width:1920,height:1000});
+  const soundPanel=page.locator('#soundSettings > details'),ownerPanel=page.locator('#settings > details');
+  await soundPanel.locator('summary').click();
+  await ownerPanel.locator('summary').first().click();
+  await page.evaluate(()=>window.scrollTo(0,0));
+  await designShot('lobby-open-desktop');
+  let audioBox=await soundPanel.boundingBox(),ownerBox=await ownerPanel.boundingBox();
+  const videoBox=await page.locator('.player-tile').boundingBox();
+  assert(audioBox.width>=440&&ownerBox.width>=440,'lobby panels use the available width on a wide screen');
+  assert(videoBox.y<=audioBox.y+12&&videoBox.x+videoBox.width<=audioBox.x,'opening settings keeps the camera beside the panels');
+  await page.setViewportSize({width:390,height:844});
+  audioBox=await soundPanel.boundingBox();ownerBox=await ownerPanel.boundingBox();
+  assert(audioBox.width>=330&&ownerBox.width>=330&&ownerBox.y>=audioBox.y+audioBox.height,'lobby panels stack at full width on mobile');
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert((await page.locator('.player-tile').boundingBox()).width>=330,'a single camera fills the mobile table');
+  await designShot('lobby-open-mobile');
+  await page.locator('#mobileTabs button').last().click();
+  assert(await page.locator('#lobbyOptions').isHidden());
+  assert(await page.locator('#chroniclePanel').isVisible());
+  await page.locator('#mobileTabs button').first().click();
+  assert(await ownerPanel.isVisible());
+  await page.setViewportSize({width:1024,height:768});
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  assert((await ownerPanel.boundingBox()).width>=400);
+  await ownerPanel.locator('summary').first().click();
+  await soundPanel.locator('summary').click();
+  await page.setViewportSize({width:1440,height:900});
+  for(let i=1;i<8;i++)state=rules.joinGame(state,'p'+i,['','Олександр','Марія','Ірина','Тарас','Олена','Микола','Софія'][i]);
+  await page.waitForFunction(()=>document.querySelectorAll('.player-tile').length===8);
   await designShot('lobby-desktop');
+  assert((await ownerPanel.boundingBox()).width>=400);
+  assert((await page.locator('.player-tile').first().boundingBox()).y<600);
   await page.setViewportSize({width:390,height:844});
   assert((await page.locator('#readyButton').boundingBox()).y<560);
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
