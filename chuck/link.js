@@ -13,7 +13,16 @@ const back='./#view=account'+(['single','duo','trio'].includes(format)?'&format=
 if(params.has('format'))save('format',format);
 document.querySelector('footer a').href=back;
 const encode=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-let session=take('session'), discord, profile, candidate;
+// Keep only the Supabase session for this tab. The WG token stays in memory.
+let session=sessionStorage.getItem(key+'session'), discord, profile, candidate;
+function forgetSession(){
+  for(const name of ['session','state','pkce'])sessionStorage.removeItem(key+name);
+  session=discord=profile=candidate=null;
+  for(const id of ['one','two'])$(id).className='';
+  $('one').textContent='1';$('two').textContent='2';
+  $('discord').textContent='Войди с аккаунтом участника';
+  $('wot').textContent='Подтверди аккаунт через Wargaming';
+}
 function buttons(...entries){
   nav.replaceChildren();
   for(const [text,fn] of entries){
@@ -29,6 +38,7 @@ function buttons(...entries){
 }
 const loginButton=['Войти через Discord',login];
 async function login(){
+  forgetSession();
   const verifier=encode(crypto.getRandomValues(new Uint8Array(48)));
   save('pkce',verifier);
   const u=new URL(config.supabase+'/auth/v1/authorize');
@@ -42,11 +52,12 @@ async function api(op,body={}){
     headers:{authorization:'Bearer '+session,'Content-Type':'application/json'},
     body:JSON.stringify(body),cache:'no-store',redirect:'error',signal:AbortSignal.timeout(20000)});
   const data=await r.json();
-  if(!r.ok)throw Error(data.error);
+  if(!r.ok)throw Error(r.status===401?'login':data.error);
   return data;
 }
 function failure(err){
   candidate=null;
+  if(err.message==='login')forgetSession();
   $('status').textContent=({login:'Вход истёк или отменён. Попробуй снова.',
     changed:'Аккаунт изменился. Начни заново в этой вкладке.',
     wg_denied:'Вход в Wargaming истёк или отменён.',
@@ -55,12 +66,20 @@ function failure(err){
     already_linked:'Один из аккаунтов уже связан. Для замены сначала отвяжи его в исходном профиле.',
     not_configured:'Привязка ещё не включена. Пока используй регистрацию в Discord.'})[err.message]||
     'Не удалось проверить профиль. Повтори вход и проверь состояние привязки.';
-  buttons(loginButton,['Закрыть',leave]);
+  if(session && discord && !profile && ['wg_start','wg_denied','not_configured','unavailable'].includes(err.message)){
+    $('wot').textContent='Войди на сайте Wargaming';
+    buttons(['Войти через Wargaming',start],['Выйти',logout]);
+  }else if(session){
+    buttons(['Проверить профиль',refreshProfile],['Выйти',logout]);
+  }else buttons(loginButton,['Закрыть',leave]);
 }
-async function leave(){
-  if(session)await fetch(config.supabase+'/auth/v1/logout?scope=local',{method:'POST',
-    headers:{apikey:config.publishableKey,authorization:'Bearer '+session},signal:AbortSignal.timeout(3000)}).catch(()=>{});
-  location.replace(back);
+function leave(){location.replace(back)}
+async function logout(){
+  const previous=session;
+  forgetSession();
+  if(previous)await fetch(config.supabase+'/auth/v1/logout?scope=local',{method:'POST',
+    headers:{apikey:config.publishableKey,authorization:'Bearer '+previous},signal:AbortSignal.timeout(3000)}).catch(()=>{});
+  await checkReady();
 }
 async function checkReady(){
   try{
@@ -83,7 +102,6 @@ async function start(){
   const target=new URL(url);
   if(!['https://eu.wargaming.net','https://wargaming.net','https://worldoftanks.eu'].includes(target.origin)
      ||target.username||target.password)throw Error('changed');
-  save('session',session);
   save('state',state);
   location.assign(url);
 }
@@ -96,7 +114,7 @@ function display(){
   $('two').textContent=profile?'✓':'2';
   if(profile){
     $('status').textContent='Профиль связан. В Discord открой «Регистрация и мод» → «Обновить».';
-    buttons(['К участию',leave],['Отвязать',()=>{
+    buttons(['К участию',leave],['Выйти',logout],['Отвязать',()=>{
       $('status').textContent='Удалить облачную привязку? Текущие заявки, очки и локально сохранённый ID останутся.';
       buttons(['Отмена',display],['Удалить привязку',async()=>{
         await api('unlink',{account:profile.account});profile=null;display();
@@ -110,7 +128,7 @@ function display(){
       candidate=null;profile=result.profile;display();
     }],['Отмена',leave]);
   }else{
-    $('status').textContent='';buttons(['Войти через Wargaming',start],['Сменить Discord',leave]);
+    $('status').textContent='';buttons(['Войти через Wargaming',start],['Сменить Discord',logout]);
   }
 }
 async function init(){
@@ -124,16 +142,22 @@ async function init(){
       body:JSON.stringify({auth_code:params.get('code'),code_verifier:verifier})});
     if(!res.ok)throw Error('login');
     session=(await res.json()).access_token;
+    if(!session)throw Error('login');
+    save('session',session);
   }else if(params.has('flow')){
     if(!state||params.get('flow')!==state||!session)throw Error('changed');
     if(params.get('status')!=='ok'||!params.get('access_token'))throw Error('wg_denied');
     candidate={token:params.get('access_token'),account:params.get('account_id'),nickname:params.get('nickname')};
     params.delete('access_token');
-  }else{
+  }else if(!session){
     await checkReady();return;
   }
+  await refreshProfile();
+}
+async function refreshProfile(){
   ({discord,profile}=await api('me'));
   if(profile)candidate=null;
   display();
 }
+window.addEventListener('pageshow',event=>{if(event.persisted)location.reload()});
 init().catch(failure);
