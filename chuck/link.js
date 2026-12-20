@@ -8,6 +8,10 @@ history.replaceState(null,'',page);
 const key='chuck-link:';
 const take=name=>{const value=sessionStorage.getItem(key+name);sessionStorage.removeItem(key+name);return value};
 const save=(name,value)=>sessionStorage.setItem(key+name,value);
+const backButton=document.getElementById('back');
+if(backButton&&document.referrer.startsWith(location.origin+'/chuck/')&&history.length>1){
+  backButton.onclick=ev=>{ev.preventDefault();history.back()};
+}
 const format=params.get('format')||sessionStorage.getItem(key+'format');
 const back='./#view=account'+(['single','duo','trio'].includes(format)?'&format='+format:'');
 if(params.has('format'))save('format',format);
@@ -15,7 +19,14 @@ document.querySelector('footer a').href=back;
 const encode=bytes=>btoa(String.fromCharCode(...new Uint8Array(bytes))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
 // Keep only the Supabase session for this tab. The WG token stays in memory.
 let session=sessionStorage.getItem(key+'session'), discord, profile, candidate;
+function bookmark(id){
+  try{
+    if(/^p-[a-f0-9]{20}$/.test(id||''))localStorage.setItem('chuck-cup:public-player:v1',id);
+    else localStorage.removeItem('chuck-cup:public-player:v1');
+  }catch{}
+}
 function forgetSession(){
+  bookmark(null);
   for(const name of ['session','state','pkce'])sessionStorage.removeItem(key+name);
   session=discord=profile=candidate=null;
   for(const id of ['one','two'])$(id).className='';
@@ -106,6 +117,7 @@ async function start(){
   location.assign(url);
 }
 function display(){
+  bookmark(profile?.player);
   $('one').className='done';$('one').textContent='✓';
   $('discord').textContent=discord.name+' · '+discord.id;
   const wot=profile||candidate;
@@ -114,7 +126,7 @@ function display(){
   $('two').textContent=profile?'✓':'2';
   if(profile){
     $('status').textContent='Профиль связан. В Discord открой «Регистрация и мод» → «Обновить».';
-    buttons(['К участию',leave],['Выйти',logout],['Отвязать',()=>{
+    buttons(['Моя статистика',()=>location.assign('./#view=career')],['К участию',leave],['Выйти',logout],['Отвязать',()=>{
       $('status').textContent='Удалить облачную привязку? Текущие заявки, очки и локально сохранённый ID останутся.';
       buttons(['Отмена',display],['Удалить привязку',async()=>{
         await api('unlink',{account:profile.account});profile=null;display();
@@ -125,7 +137,7 @@ function display(){
     $('status').textContent='Оба аккаунта твои? Проверь ник и номер перед сохранением.';
     buttons(['Связать аккаунты',async()=>{
       const result=await api('confirm',{...candidate,discord:discord.id});
-      candidate=null;profile=result.profile;display();
+      candidate=null;profile=result.profile;await refreshProfile();
     }],['Отмена',leave]);
   }else{
     $('status').textContent='';buttons(['Войти через Wargaming',start],['Сменить Discord',logout]);

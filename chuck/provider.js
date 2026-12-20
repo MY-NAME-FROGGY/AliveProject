@@ -4,13 +4,28 @@ export const remote = config.source === 'service' || new URLSearchParams(locatio
 const key='chuck-cup:demo:v1';
 export class Provider {
   constructor(onChange){this.notify=onChange;this.stages=[];this.frames=new Map();this.current=null;this.status='Подключение';this.cursor=0;this.generation=0}
-  async init(){
-    if(remote){await this.catalog()}
-    else {const r=await fetch('./demo.json');if(!r.ok)throw Error();for(const frames of await r.json()){this.stages.push(frames[0]);this.frames.set(frames[0].id,frames)}}
+  async init(onCatalog){
+    this.onCatalog=onCatalog;
+    if(!remote){const r=await fetch('./demo.json');if(!r.ok)throw Error();for(const frames of await r.json()){this.stages.push(frames[0]);this.frames.set(frames[0].id,frames)}}
     addEventListener('storage',e=>{if(!remote&&e.key===key)this.demoRead()});
     addEventListener('online',()=>this.tick(true));addEventListener('offline',()=>{this.closeSocket();this.status='Нет связи';this.notify()});
     document.addEventListener('visibilitychange',()=>{if(!document.hidden)this.tick(true)});
     this.timer=setInterval(()=>this.tick(),4000);
+    if(remote)await this.discover();
+    else await onCatalog();
+  }
+  async discover(){
+    if(this.discovering)return;
+    this.discovering=true;
+    try{
+      await this.catalog();
+      this.catalogAt=Date.now();
+    }catch{
+      this.status=navigator.onLine?'Сервис временно недоступен':'Нет связи';
+      this.notify();
+      return;
+    }finally{this.discovering=false}
+    await this.onCatalog();
   }
   async catalog(){
     const r=await fetch(cloud+'/tournaments',{signal:AbortSignal.timeout(6000)});
@@ -42,9 +57,9 @@ export class Provider {
     if(action==='next'&&!state.paused){state.index=Math.min(max,state.index+1);state.due=Date.now()+3500;if(state.index===max)state.playing=false}
     all[this.id]=state;localStorage.setItem(key,JSON.stringify(all));this.demoRead()}
   tick(force=false){
-    if(!this.id)return;
     if(remote){
       if(!navigator.onLine||document.hidden)return;
+      if(!this.id){if(force||!this.catalogAt||Date.now()-this.catalogAt>45000)return this.discover();return}
       const now=Date.now();
       if(this.current?.state!=='closed'){
         if(force||!this.subscribed||now-(this.snapshotAt||0)>45000)this.refresh();

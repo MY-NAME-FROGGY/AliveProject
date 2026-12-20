@@ -152,3 +152,60 @@ body{background:radial-gradient(ellipse at 42% 0%,#292622 0%,transparent 48%),va
  .bracket-scroll:not(.is-compact) .bracket-connectors{display:none}
  .bracket-final .duel{padding:10px;gap:4px}
 }
+
+/* Tournament navigation, roster portraits and career */
+.site-inner{grid-template-columns:auto minmax(0,1fr) auto;gap:clamp(12px,2vw,28px)}
+.main-nav{gap:clamp(12px,1.5vw,25px)}
+.main-nav a{min-width:max-content}
+.return-row,.career-actions{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.return-row{margin:0 0 16px;font-size:.88rem;color:#c5c6c8}
+.return-row a:last-child{margin-left:auto;color:var(--muted)}
+.return-row button,.return-row a:first-child{color:var(--gold);padding:6px 0;border:none;background:none}
+.bracket-node .bracket-side{grid-template-columns:auto minmax(0,1fr) auto}
+.bracket-node .bracket-avatar,.mini-faces{display:inline-flex;align-items:center;flex-wrap:nowrap}
+.bracket-node .bracket-avatar .avatar+.avatar,.mini-faces .avatar+.avatar{margin-left:-7px}
+.bracket-node .bracket-avatar .avatar{border:1px solid #101318;flex-shrink:0}
+.bracket-node .bracket-avatar .avatar img{display:block;object-fit:cover}
+.bracket-node .bracket-side-label b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cup-side,.career-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:14px 0}
+.cup-side small,.career-row small,.career-head small,.career-note,.career-metrics small,.career-record small{display:block;color:#b9bbbf;font-size:.84rem}
+.cup-side a,.career-row b,.career-head h2{overflow-wrap:anywhere}
+.career-row{grid-template-columns:minmax(0,1fr) 114px minmax(100px,auto);padding:14px 8px}
+.career-row strong,.cup-side strong{color:var(--gold);text-align:right;font-variant-numeric:tabular-nums}
+.career-row:hover{background:#ffffff05}
+.career-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.career-head h2{margin:0;font-size:clamp(22px,3vw,34px);line-height:1.28}
+.career-head .career-actions{margin-left:auto}
+.career-actions{font-size:.87rem;gap:8px}
+#career{max-width:1120px;margin:0 auto}
+#career h3{margin:32px 0 10px;font-size:1.26rem}
+.career-metrics,.career-cards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.career-cards{grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr))}
+.career-record,.career-metrics>div{background:linear-gradient(125deg,#27292d,#1d2025);border:1px solid #383e45;border-radius:12px;padding:18px;overflow-wrap:anywhere}
+.career-record{border-color:#5a4935;background:linear-gradient(125deg,#302a21,#212226)}
+.career-record:hover{border-color:var(--gold)}
+.career-record strong,.career-metrics strong{display:block;font:700 clamp(22px,2.4vw,36px)/1.4 system-ui;letter-spacing:-.03em}
+.career-record strong,.career-metrics>div:last-child strong{color:var(--gold)}
+.career-record span{color:#d5d3d0;font-size:.88rem}
+.out-win{color:var(--green)}.out-loss{color:#f09485}
+#career nav.career-actions{margin-top:16px}
+@media(max-width:1060px){
+ .site-inner{grid-template-columns:1fr auto;gap:0 10px;padding:12px 14px 0}
+ .main-nav{grid-row:2;grid-column:1/-1;gap:20px}
+ .main-nav a{min-height:44px;font-size:.88rem}
+ .career-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:640px){
+ .career-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:12px 0}
+ .career-row div{grid-row:span 2}
+ .career-row>span{text-align:right;font-size:.81rem}
+ .career-head{gap:10px}.career-head .career-actions{margin:4px 0}
+ .career-head>div:not(.career-actions){max-width:calc(100% - 72px)}
+ .career-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ .career-metrics>div{padding:10px}.career-metrics>div:last-child{grid-column:1/-1}
+ .cup-side{grid-template-columns:auto minmax(0,1fr);gap:4px 12px}
+ .cup-side>span:not(.mini-faces){font-size:.8rem}
+ .avatar.on-score{width:37px;height:37px}.face-stack{min-height:40px}
+ .return-row{gap:10px;margin-bottom:10px}
+ .main-nav{gap:14px}
+}
