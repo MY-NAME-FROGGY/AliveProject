@@ -10,7 +10,7 @@ const portalLink='<a href="/">← Выбор игр</a>';
 const titles={...menu,'archive-stage':'Итоги турнира',series:'Серия',team:'Состав',player:'Участник',battle:'Зачтённый бой',account:'Участие',obs:'Табло'};
 const stageViews=new Set(['air','bracket','ranking','battles','rules']);
 const detailViews=new Set(['series','battle','team','player']);
-const states={running:'Идёт серия',waiting:'Ожидаем победителя',done:'Завершена',tie:'Решение судьи',bye:'Свободный слот',closed:'Завершён',paused:'Пауза'};
+const states={technical:'Техническая победа · неявка',running:'Идёт серия',waiting:'Ожидаем победителя',done:'Завершена',tie:'Решение судьи',bye:'Свободный слот',closed:'Завершён',paused:'Пауза'};
 const outcomes={win:'Победа',draw:'Ничья',loss:'Поражение'};
 const modes={single:'1×1',duo:'2×2',trio:'3×3'};
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -39,7 +39,16 @@ function avatar(id,cls=''){
  return '<span class="avatar '+cls+'" aria-hidden="true"><span>'+e(initials)+'</span>'+(src?'<img src="'+e(src)+'" alt="" width="64" height="64" loading="lazy" decoding="async">':'')+'</span>';
 }
 const pn=id=>'<a class="profile-link" href="'+e(url('player',{id}))+'">'+avatar(id)+'<span>'+e(players.get(id)?.name||'Участник')+'</span></a>';
-const roundName=i=>['Финал','Полуфинал','Четвертьфинал','1/8 финала'][s.rounds.length-i]||'Раунд '+i;
+const depth=()=>s.rules.qualification_rounds||0;
+const selecting=()=>!!s.rules.qualification_slots&&!s.rules.promoted;
+const placesFilled=()=>depth()?s.rounds[depth()-1].filter(m=>m.winner).length:0;
+const showSelection=()=>selecting()||!!depth()&&q.get('phase')==='qualification';
+function phaseTabs(section,qual){
+ if(!depth()||selecting())return '';
+ const tab=(v,label,active)=>a(inArchive()?'archive-stage':section,label,{phase:v,...(inArchive()?{section}:{})},active?'active':'');
+ return '<nav class="archive-tabs">'+tab('qualification','Квалификация',qual)+tab('main','Основной турнир',!qual)+'</nav>';
+}
+const roundName=i=>i<=depth()?'Отбор · раунд '+i:['Финал','Полуфинал','Четвертьфинал','1/8 финала'][s.rounds.length-i]||'Раунд '+i;
 const matchState=m=>m.winner?(states[m.state]||'Завершена'):provider.paused||s.state==='paused'?'Пауза':m.state==='running'&&s.ends&&Date.parse(s.ends)<Date.now()?'Дедлайн истёк':states[m.state]||m.state;
 function badge(name,cl=''){return '<span class="tag '+cl+'">'+e(name)+'</span>'}
 function crest(i){return '<span class="crest c'+i+'" aria-hidden="true"><i></i></span>'}
@@ -47,6 +56,7 @@ function directCup(){
  return !!s.rules.final_only||!!(s.rounds.length&&!s.battles.some(b=>!b.series));
 }
 function phaseName(){
+ if(selecting())return !depth()?'Квалификация · регистрация':'Квалификация · прошли '+placesFilled()+' из '+s.rules.qualification_slots;
  if(s.rounds.length)return 'Основной турнир';
  if(s.rules.registration_only)return 'Регистрация';
  return directCup()?'Основной турнир · до посева':'Квалификация';
@@ -54,22 +64,26 @@ function phaseName(){
 function faces(id){
  return (teams.get(id)?.players||[]).map(member=>avatar(member)).join('');
 }
-function mainTable(){
- const results=s.rounds.length>0;
- const entered=new Set(series.flatMap(m=>m.sides.map(x=>x.team)).filter(Boolean));
+function mainTable(qual=selecting()){
+ const matches=series.filter(m=>qual?m.round<=depth():m.round>depth());
+ const results=matches.length>0;
+ const entered=new Set(matches.flatMap(m=>m.sides.map(x=>x.team)).filter(Boolean));
+ const ids=new Set(matches.map(m=>m.id));
  const rows=s.teams.filter(t=>!results||entered.has(t.id)).map(t=>{
-  const bs=gameList.filter(b=>b.series&&b.team===t.id);
-  const last=series.filter(m=>m.sides.some(x=>x.team===t.id)).at(-1);
-  const status=!last?'Заявка принята':last.winner===t.id&&last===series.at(-1)?'Победитель':
+  const bs=gameList.filter(b=>ids.has(b.series)&&b.team===t.id);
+  const last=matches.filter(m=>m.sides.some(x=>x.team===t.id)).at(-1);
+  const status=!last?'Заявка принята':last.winner===t.id&&qual&&last.round===depth()?'Прошли отбор':
+    last.winner===t.id&&last===series.at(-1)?(last.state==='technical'?'Техническая победа':'Победитель'):
     last.winner===t.id?'Проход дальше':roundName(last.round)+(last.winner?' · выбыл':'');
   return {...t,points:bs.reduce((a,b)=>a+b.points,0),wins:bs.filter(b=>b.outcome==='win').length,count:bs.length,status,last};
  }).sort((a,b)=>(b.last?.round||0)-(a.last?.round||0)||b.points-a.points||a.name.localeCompare(b.name));
- return '<h2>'+(results?'Основной турнир':'Заявки')+' · '+rows.length+'</h2>'+
-  '<p class="career-note">'+(results?'Очки суммированы по раундам. Победителя определяет сетка.':'Зачёт начнётся после открытия пары. До этого можно проверить состав.')+'</p>'+
+ return '<h2>'+(qual?'Квалификация':results?'Основной турнир':'Заявки')+' · '+rows.length+'</h2>'+
+  '<p class="career-note">'+(qual?'Прошли отбор · '+placesFilled()+' из '+s.rules.qualification_slots+'. В каждой паре очки считаются заново.':results?'Очки суммированы по раундам. Победителя определяет сетка.':'Зачёт начнётся после открытия пары. До этого можно проверить состав.')+'</p>'+
   (rows.map(t=>'<div class="cup-side"><span class="mini-faces">'+faces(t.id)+'</span><div>'+tn(t.id)+'<small>'+e(t.status)+'</small></div>'+
    (results?'<span>'+t.count+' боёв · '+t.wins+' поб.</span><strong>'+num(t.points)+' очк.</strong>':'')+'</div>').join('')||empty('Ждём первую заявку.'));
 }
 function tables(archive=false){
+ if(s.rules.qualification_slots)return phaseTabs('ranking',showSelection())+mainTable(showSelection());
  const hasBoth=s.rounds.length&&!directCup();
  if(!s.rounds.length&&!directCup())return ranking();
  if(!hasBoth)return mainTable();
@@ -100,7 +114,8 @@ function air(m,obs=false){
  const recent='<section class="panel"><div class="panel-title"><h2>Последние бои</h2>'+a('battles','Все →')+'</div>'+battleRows(gameList.filter(b=>!obs||!m||b.series===m.id).slice(0,4))+'</section>';
  const grid=s.rounds.length>1?'<section class="panel"><div class="panel-title"><h2>Другие пары</h2>'+a('bracket','Вся сетка →')+'</div>'+bracket(true)+'</section>':'';
  const tele=m&&s.telemetry?.length?'<section class="panel"><h2>Боевые данные</h2>'+m.sides.filter(x=>x.team).map(x=>telemetry(x.team)).join('')+'</section>':'';
- return '<div class="broadcast"><div class="stack">'+board(m)+(obs?'':sim()+grid)+'</div><aside class="stack">'+recent+(obs?'':tele)+'</aside></div>'+(obs&&s.rounds.length>1?bracket(true):'')
+ const notice=selecting()&&depth()&&placesFilled()===s.rules.qualification_slots?'<p class="career-note">Отбор завершён · прошли '+placesFilled()+' · ждём открытия основной сетки</p>':'';
+ return notice+'<div class="broadcast"><div class="stack">'+board(m)+(obs?'':sim()+grid)+'</div><aside class="stack">'+recent+(obs?'':tele)+'</aside></div>'+(obs&&s.rounds.length>1?bracket(true):'')
 }
 function matchCard(m){return '<a class="match" href="'+e(url('series',{id:m.id}))+'"><small>'+e(matchState(m))+'</small>'+m.sides.map(t=>'<span class="'+(t.team&&t.team===m.winner?'winner':'')+'"><b>'+e(t.bye?'Свободный слот':teamName(t.team))+'</b><em>'+t.games+'/'+m.limit+'</em><strong>'+num(t.total)+'</strong></span>').join('')+'</a>'}
 function bracketPortrait(side){
@@ -122,9 +137,9 @@ function bracketNode(match,level,index){
   '<span class="bracket-match-head"><span>'+label+'</span><span>'+e(matchState(match))+'</span></span>'+contents+'</a>';
 }
 
-function roundConnections(level){
- const links=s.rounds[level].map((match,index)=>{
-  const next=s.rounds[level+1][Math.floor(index/2)];
+function roundConnections(level,rounds){
+ const links=rounds[level].map((match,index)=>{
+  const next=rounds[level+1][Math.floor(index/2)];
   const span=2**level;
   const y=span*(index+.5);
   const target=2*span*(Math.floor(index/2)+.5);
@@ -135,20 +150,28 @@ function roundConnections(level){
 }
 
 function bracket(compact=false){
- if(!s.rounds.length)return empty('Сетка появится после посева.');
- const final=s.rounds.at(-1)[0];
- if(s.rounds.length===1)return '<div class="bracket-final" aria-label="Графическая сетка финала">'+board(final)+'</div>';
- const chosen=Math.min(s.rounds.length,Math.max(1,Number(q.get('round'))||1));
- const tabs=compact?'':'<label class="mobile-round">Раунд <select data-filter="round">'+s.rounds.map((_,i)=>opt(String(i+1),roundName(i+1),String(chosen))).join('')+'</select></label>';
- const graph=s.rounds.map((round,i)=>{
-  const column='<section class="bracket-column '+(chosen===i+1?'chosen':'')+'" aria-label="'+e(roundName(i+1))+'">'+
-   '<h3>'+e(roundName(i+1))+'</h3><div class="bracket-slots">'+round.map((match,index)=>bracketNode(match,i,index)).join('')+'</div></section>';
-  return column+(i<s.rounds.length-1?roundConnections(i):'');
+ if(!s.rounds.length)return empty(selecting()?'После жеребьёвки здесь появятся пары отбора. Мест в основной сетке · '+s.rules.qualification_slots:'Сетка появится после посева.');
+ const qual=compact?selecting():showSelection();
+ const rounds=qual?s.rounds.slice(0,depth()):s.rounds.slice(depth());
+ const final=rounds.at(-1)[0];
+ const nav=compact?'':phaseTabs('bracket',qual);
+ const progress=qual?'<p class="career-note">Прошли отбор · '+placesFilled()+' из '+s.rules.qualification_slots+
+   (selecting()&&placesFilled()===s.rules.qualification_slots?' · Ждём открытия основной сетки':'')+'</p>':'';
+ if(!qual&&rounds.length===1)return nav+'<div class="bracket-final" aria-label="Графическая сетка финала">'+board(final)+'</div>';
+ const current=rounds.findIndex(row=>row.some(m=>['running','tie','paused'].includes(m.state)))+1;
+ const chosen=Math.min(rounds.length,Math.max(1,Number(q.get('round'))||current||rounds.length));
+ const tabs=compact?'':'<label class="mobile-round">Раунд <select data-filter="round">'+rounds.map((row,i)=>opt(String(i+1),roundName(row[0].round),String(chosen))).join('')+'</select></label>';
+ const graph=rounds.map((round,i)=>{
+  const title=e(roundName(round[0].round));
+  const column='<section class="bracket-column '+(chosen===i+1?'chosen':'')+'" aria-label="'+title+'">'+
+   '<h3>'+title+'</h3><div class="bracket-slots">'+round.map((match,index)=>bracketNode(match,i,index)).join('')+'</div></section>';
+  return column+(i<rounds.length-1?roundConnections(i,rounds):'');
  }).join('');
- return '<div class="bracket-board">'+tabs+'<div class="bracket-scroll '+(compact?'is-compact':'')+'" role="region" aria-label="Графическая турнирная сетка" tabindex="0">'+
-  '<div class="bracket-diagram" style="--slots:'+s.rounds[0].length+'">'+graph+'</div></div>'+
-  (final.winner?'<p class="bracket-champion">Победитель · '+tn(final.winner)+'</p>':'')+'</div>';
+ return nav+progress+'<div class="bracket-board">'+tabs+'<div class="bracket-scroll '+(compact?'is-compact':'')+'" role="region" aria-label="Графическая турнирная сетка" tabindex="0">'+
+  '<div class="bracket-diagram" style="--slots:'+rounds[0].length+'">'+graph+'</div></div>'+
+  (!qual&&final.winner?'<p class="bracket-champion">Победитель · '+tn(final.winner)+'</p>':'')+'</div>';
 }
+
 function search(){return '<input type="search" data-filter="search" value="'+e(q.get('search')||'')+'" placeholder="Поиск" aria-label="Поиск">'}
 function ranking(filters=true){
  const rows=s.standings.filter(r=>!filters||r.name.toLowerCase().includes((q.get('search')||'').toLowerCase()));
@@ -169,7 +192,7 @@ function detail(){
  if(view==='player'&&p){const bs=gameList.filter(b=>b.members.some(m=>m.player===id));const ms=bs.flatMap(b=>b.members.filter(m=>m.player===id));return '<h2 class="profile-title">'+avatar(id,'large')+e(p.name)+'</h2>'+a('career','Все турниры и рекорды →',{id},'button')+'<p>'+s.teams.filter(t=>t.players.includes(id)).map(t=>tn(t.id)).join(' · ')+'</p>'+stats([['Зачтённые бои',bs.length],['Урон',num(ms.reduce((a,m)=>a+m.damage,0))],['Фраги',num(ms.reduce((a,m)=>a+m.kills,0))]])+battleRows(bs)}
  return empty('Запись на этом этапе не найдена.')
 }
-function rules(){const r=s.rules;return '<h2>'+e(s.title)+'</h2><p class="formula">⌊урон × '+r.damage_percent+'%⌋ + фраги × '+num(r.frag)+' + бонус за исход</p>'+stats([['Победа',num(r.win)],['Ничья',num(r.draw)],['Поражение',num(r.loss)]])+'<p>Бонус за исход начисляется составу один раз. В зачёт идут случайные бои зарегистрированного состава.</p><p>'+(!directCup()?'Квалификация · '+r.limit+' боёв. ':s.rounds.length?'Основной турнир. ':'После посева · '+r.limit+' боёв за раунд. ' )+' Уровни '+r.min_tier+'–'+r.max_tier+'. Минимальный урон · '+r.min_damage+'. Допустимые режимы · '+e(r.gameplay.join(', '))+' (0 — стандартный).</p><p>При равенстве · '+e(({wins_damage:'победы, затем урон',damage:'урон',shared:'общее место'})[r.tie]||r.tie)+'. При полном равенстве в серии решение принимает организатор.</p>'+s.rounds.map((rnd,i)=>'<p>'+roundName(i+1)+' · по '+rnd[0].limit+' боёв</p>').join('')+'<p>Старт · '+(s.starts?date(s.starts):'открыт организатором')+'<br>Дедлайн · '+date(s.ends)+'</p><h3>Участие в турнире</h3>'+a('account','Регистрация и установка личного мода · '+modes[s.mode]+' →',{format:s.mode})+'<h3>Команды в Discord</h3>'+['/help_tournament','/bracket','/team_results'].map(x=>'<code>'+x+'</code>').join(' ')}
+function rules(){const r=s.rules;return (r.qualification_slots?'<p>Отбор на выбывание · '+r.qualification_slots+' мест в основной сетке · '+(r.qualification_limit||r.limit)+' боёв на сторону за раунд. Проход определяется в каждой паре. Очки между сериями не переносятся.</p>':'')+'<h2>'+e(s.title)+'</h2><p class="formula">⌊урон × '+r.damage_percent+'%⌋ + фраги × '+num(r.frag)+' + бонус за исход</p>'+stats([['Победа',num(r.win)],['Ничья',num(r.draw)],['Поражение',num(r.loss)]])+'<p>Бонус за исход начисляется составу один раз. В зачёт идут случайные бои зарегистрированного состава.</p><p>'+(!directCup()?'Квалификация · '+r.limit+' боёв. ':s.rounds.length?'Основной турнир. ':'После посева · '+r.limit+' боёв за раунд. ' )+' Уровни '+r.min_tier+'–'+r.max_tier+'. Минимальный урон · '+r.min_damage+'. Допустимые режимы · '+e(r.gameplay.join(', '))+' (0 — стандартный).</p><p>При равенстве · '+e(({wins_damage:'победы, затем урон',damage:'урон',shared:'общее место'})[r.tie]||r.tie)+'. При полном равенстве в серии решение принимает организатор.</p>'+s.rounds.map((rnd,i)=>'<p>'+roundName(i+1)+' · по '+rnd[0].limit+' боёв</p>').join('')+'<p>Старт · '+(s.starts?date(s.starts):'открыт организатором')+'<br>Дедлайн · '+date(s.ends)+'</p><h3>Участие в турнире</h3>'+a('account','Регистрация и установка личного мода · '+modes[s.mode]+' →',{format:s.mode})+'<h3>Команды в Discord</h3>'+['/help_tournament','/bracket','/team_results'].map(x=>'<code>'+x+'</code>').join(' ')}
 function currentStage(mode,tournament){
  return provider.stages.filter(row=>(!tournament||row.id.startsWith(tournament+'.'))&&row.id.split('.')[1]===mode)
   .sort((a,b)=>Number(a.state==='closed')-Number(b.state==='closed')||Number(b.id.split('.')[2])-Number(a.id.split('.')[2]))[0];
@@ -254,7 +277,7 @@ function render(){
  if(publicGuide()){if(!root.querySelector('.join-guide'))renderGuide();return}
  if(!provider.current){root.innerHTML=siteHeader('duo')+'<main>'+portalLink+'<h1>Турнир Чака</h1><p>'+e(provider.status)+'</p>'+guideLink()+btn('reload','Повторить подключение')+'</main>';return}
  const focus=document.activeElement?.dataset?.filter,caret=focus==='search'?document.activeElement.selectionStart:null;
- s=provider.current;q=new URLSearchParams(location.hash.slice(1));view=q.get('view')||'air';if(s.state==='closed'&&stageViews.has(view)){q.set('section',view==='air'?'summary':view);view='archive-stage'}teams=new Map(s.teams.map(t=>[t.id,t]));players=new Map(s.players.map(p=>[p.id,p]));series=s.rounds.flat();gameList=[...s.battles].reverse();const m=series.find(m=>m.id===q.get('id'))||series.find(m=>['running','tie','paused'].includes(m.state))||series.at(-1);
+ s=provider.current;q=new URLSearchParams(location.hash.slice(1));view=q.get('view')||'air';if(s.state==='closed'&&stageViews.has(view)){q.set('section',view==='air'?'summary':view);view='archive-stage'}teams=new Map(s.teams.map(t=>[t.id,t]));players=new Map(s.players.map(p=>[p.id,p]));series=s.rounds.flat();gameList=[...s.battles].reverse();const m=series.find(m=>m.id===q.get('id'))||series.find(m=>['running','tie','paused'].includes(m.state))||(selecting()?series.filter(m=>m.round<=depth()&&m.winner&&m.state!=='bye').at(-1):series.at(-1));
  const demo=s.demo?badge('ДЕМО','demo'):'';
  document.body.classList.toggle('transparent',view==='obs'&&q.get('bg')==='transparent');
  document.body.style.setProperty('--obs-scale',String(Math.max(.5,Math.min(1.5,Number(q.get('scale'))||1))));
