@@ -22,24 +22,43 @@ function roster(){
  (inviteLink?'<p>Ссылка для напарника <input aria-label="Ссылка приглашения" readonly value="'+esc(inviteLink)+'"></p>':'')+
  '<h3>Боевая трансляция</h3>'+b('allow','Разрешить мои показатели')+' '+b('hide','Скрыть мои показатели');
 }
-const commands={single:'/connect mode:single',duo:'/connect mode:duo',trio:'/connect mode:trio'};
-const guideSection=(title,body)=>'<section><h3>'+title+'</h3>'+body+'</section>';
+const formats={single:'1×1',duo:'2×2',trio:'3×3'};
 const command=text=>'<div class="command-line"><code>'+esc(text)+'</code><button data-action="copy-command">Копировать</button></div>';
 function guide(){
- const formats={single:'1×1',duo:'2×2',trio:'3×3'},params=new URLSearchParams(location.hash.slice(1));
- const selected=Object.hasOwn(formats,params.get('format'))?params.get('format'):'duo';
- const links=Object.entries(formats).map(([v,n])=>'<a class="'+(v===selected?'active':'')+'" href="#view=account&amp;format='+v+'">'+n+'</a>').join('');
+ const format=new URLSearchParams(location.hash.slice(1)).get('format');
+ const selected=Object.hasOwn(formats,format)?format:'duo';
+ const links=Object.entries(formats).map(([v,n])=>`<a ${v===selected?'aria-current="page"':''} href="#view=account&amp;format=${v}">${n}</a>`).join('');
  const registration={
-  single:'<p>В «Турнирном меню» выбери 1×1 и нажми «Записаться в 1×1». Подготовь ссылку на профиль WoT EU или его числовой ID.</p>'+command('/entry'),
-  duo:'<p>В «Турнирном меню» выбери 2×2. Капитан выбирает напарника, тот принимает приглашение со своего Discord-аккаунта. Обоим понадобится свой профиль WoT EU.</p>'+command('/duo')+command('/join'),
-  trio:'<p>Передай организатору состав из трёх игроков и ссылки на их профили WoT EU. Организатор регистрирует состав через <code>/team</code>.</p>'
+  single:'<p>Нажми <strong>«Записаться в 1×1»</strong>. С подтверждённым профилем бот уже знает твой ник и WoT ID. Без привязки заполни данные вручную.</p>',
+  duo:'<p>Капитан выбирает напарника в Discord и называет взвод. Напарник открывает «Регистрация и мод» → «Принять». Затем капитан нажимает «Обновить».</p>',
+  trio:'<p>Капитан выбирает двух игроков и называет взвод. Оба открывают «Регистрация и мод» → «Принять». Когда согласились все трое, нажми «Обновить».</p>'
  };
- return '<h2>Вступить и подключить мод</h2><div class="format-guide" aria-label="Формат участия">'+links+'</div>'+
- '<div class="join-steps">'+guideSection('1. Запишись через Discord',registration[selected]+command('/help_tournament')+
- (config.discordInvite?'<p><a href="'+esc(config.discordInvite)+'" target="_blank" rel="noopener">Открыть Discord клуба ↗</a></p>':'<p>Открой турнирное меню на клубном сервере Discord.</p>'))+
- guideSection('2. Установи подключение','<p>Скачай личный <code>connection.json</code> из ответа бота и выбери его через <code>Connect_Chuck_Cup.cmd</code>. В дуо и трио каждый загружает свой файл.</p>'+command(commands[selected]))+
- guideSection('3. Проверь в ангаре','<p>Запусти WoT EU и открой панель мода клавишами <kbd>Левый Alt</kbd> + <kbd>F7</kbd>. Сверь аккаунт и зачёт. После первого принятого боя результат появится в Discord и на сайте.</p>'+
- '<details><summary>Что делать, если подключение потерялось</summary><p>Запусти команду подключения для своего формата и установи новый файл. Отложенные отчёты мод отправит после восстановления связи.</p></details>')+'</div>';
+ const play=selected==='single'?'Играй в одиночку.':'Выходите в бой одним взводом из '+(selected==='duo'?'двух':'трёх')+' зарегистрированных игроков.';
+ return `<div class="join-guide">
+  <div class="guide-head"><h2>Как подключиться к турниру</h2>
+   <nav class="format-guide" aria-label="Формат участия">${links}</nav>
+  </div>
+  <p class="guide-intro"><a href="./link.html?format=${selected}">Связать Discord и WoT EU</a> · Профиль хранится между турнирами. Заявку на каждый турнир подтверждай отдельно в Discord. Без привязки можно ввести ID или ссылку на свой профиль WoT EU.</p>
+  <p class="guide-intro">В Discord под эфиром нажми <strong>«Регистрация и мод»</strong> и выбери <strong>${formats[selected]}</strong>. ${config.discordInvite?'<a href="'+esc(config.discordInvite)+'" target="_blank" rel="noopener">Открыть Discord клуба ↗</a>':''}</p>
+  <ol class="join-steps">
+   <li><h3>Подай заявку</h3>${registration[selected]}</li>
+   <li><h3>Установи личный мод</h3><p>Когда заявка принята, нажми <strong>«Скачать мой мод»</strong>. Закрой WoT EU и замени старый мод Чака или добавь новый файл <code>.wotmod</code> в папку <code class="mod-path">mods/2.4.2.2/</code></p><p>Каждый игрок скачивает свой файл. Не пересылай его другим участникам.</p></li>
+   <li><h3>Подключись в ангаре</h3><p>Запусти WoT EU, сверь аккаунт с заявкой и нажми <strong>«Подключить»</strong>. На активацию есть <strong>60 минут</strong> с момента выдачи файла.</p>
+    <p>Если окно скрыто, нажми в ангаре <span class="guide-keys"><kbd>Левый Alt</kbd> + <kbd>F7</kbd></span>.</p><p>Подключение сохранится после перезапуска игры и между раундами.</p></li>
+  </ol>
+  <div class="guide-ready"><h3>Перед первым боем</h3><p>Сверь формат и лимит боёв. Дождись открытия зачёта. В плей-офф проверь соперника и дождись открытия своей пары. ${play} Когда WoT покажет итоги, проверь очки в разделе «Мои бои» в Discord.</p></div>
+  <details><summary>Когда нужно скачать мод заново?</summary>
+   <p>Для активации бот должен быть онлайн. Если аккаунт не совпадает с заявкой, проверь профиль WoT EU и сообщи организатору об ошибке.</p>
+   <p>Если час на активацию прошёл или изменился адрес бота, снова нажми «Скачать мой мод» и замени файл. Новая выдача отменяет прошлое неиспользованное приглашение в том же формате.</p>
+   <p>При смене формата, сервера Discord или после полного сброса турнира сначала проверь регистрацию. Скачай личный мод для нужного зачёта. В игре активен один формат.</p></details>
+  <details><summary>Какие роли выдаёт бот в Discord?</summary>
+   <p>После регистрации состава ты получишь роль «Чак · участник». Роль «Чак · лидер» получает состав, который вышел на первое место квалификации после зачтённого боя.</p>
+   <p>Каждый победитель финала получает роль «Чак · победитель ${formats[selected]}». Она сохраняется при закрытии этапа до полного сброса формата. Если награды нет, попроси организатора проверить роли командой <code>/cup roles</code>.</p></details>
+  <details><summary>Помощь и резервное подключение</summary>
+   <p>Справка бота в Discord</p>${command('/help_tournament')}
+   <p>С личным модом 0.6.11 отдельный установщик и ручная настройка не нужны. Для старого мода запроси файл у бота в Discord</p>${command('/connect mode:'+selected)}
+   <p>Положи полученный <code>connection.json</code> в <code>mods/configs/chuck_cup/</code> и перезапусти игру. Этот файл тоже личный.</p></details>
+ </div>`;
 }
 export function account(){if(config.accounts===false)return guide();return '<h2>Кабинет участника</h2><p>Капитан приглашает напарника через Discord. После принятия приглашения оба участника видят состав в команде <code>/team_results</code>.</p>'+(!remote?'<p class="notice">Демо · регистрация и привязка устройства доступны на подключённом стенде.</p>':'')+(config.discordInvite?'<p><a href="'+esc(config.discordInvite)+'">Открыть клуб в Discord ↗</a></p>':'')+(remote?(token()?b('logout','Выйти')+' '+b('profile','Обновить профиль'):'<p>'+b('login','Войти через Discord')+'</p>'):'')+(profile?'<h3>Моя учётная запись</h3><p>'+esc(profile.nickname||'Аккаунт WoT EU ещё не привязан')+' · '+esc(({verified:'Подтверждён',pending:'Ожидает проверки'})[profile.state]||'Доступна заявка')+'</p><label>Ник WoT EU <input id="nickname" maxlength="24"></label> '+b('claim','Запросить проверку')+'<p><a href="https://worldoftanks.eu/en/community/accounts/" target="_blank" rel="noopener">Поиск аккаунта WoT EU ↗</a></p>'+roster()+b('pair','Подключить мод')+' '+b('revoke','Отключить устройства')+'<h3>Личный соло-тест</h3>'+(profile.solo||[]).map(x=>'<p>'+esc(x.points)+' очков · '+esc(x.outcome)+'</p>').join(''):'')+'<p role="status">'+esc(msg)+'</p><details><summary>Команды организатора</summary><p>Регистрация, посев, пауза и разбор спорных результатов доступны организатору в Discord через <code>/cup</code>.</p></details>'}
 export async function accountAction(op,mode){try{

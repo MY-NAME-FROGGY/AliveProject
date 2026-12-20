@@ -1,5 +1,5 @@
 import { Provider,remote,cloud } from './provider.js';
-import { account,accountAction } from './account.js';
+import { account,accountAction } from './account.js?v=0613';
 import { config } from './config.js';
 const $=s=>document.querySelector(s),root=$('#app');
 const provider=new Provider(render);
@@ -45,7 +45,7 @@ function crest(i){return '<span class="crest c'+i+'" aria-hidden="true"><i></i><
 function board(m){
   if(!m){
    if(s.standings.length)return '<article class="panel"><h2>Квалификация</h2>'+ranking(false)+'</article>';
-   return '<article class="panel match-empty"><h2>Матчи ещё не открыты</h2><p>Здесь появятся пары и счёт после открытия этапа организатором.</p>'+a('account','Как участвовать →',{},'button')+'</article>';
+   return '<article class="panel match-empty"><h2>Матчи ещё не открыты</h2><p>Здесь появятся пары и счёт после открытия этапа организатором.</p>'+a('account','Как участвовать →',{format:s.mode},'button')+'</article>';
   }
   return '<article class="scoreboard '+(m.winner?'has-winner':'')+'"><header><span>'+e(roundName(m.round))+' <b> / </b> Серия '+m.index+'</span>'+badge(matchState(m),m.winner?'gold':'dark')+'</header><div class="duel">'+m.sides.map((x,i)=>'<div class="side side'+i+(m.winner&&x.team===m.winner?' winning-side':'')+'">'+(teams.get(x.team)?.players?.length&&teams.get(x.team).players.some(p=>provider.avatars?.has(p))?'<div class="face-stack">'+teams.get(x.team).players.map(p=>avatar(p,'on-score')).join('')+'</div>':crest(i))+'<h2>'+(x.bye?'Свободный слот':tn(x.team))+'</h2><strong class="score">'+num(x.total)+'</strong><span>очков</span><div class="ticks" aria-hidden="true">'+Array.from({length:Math.min(15,m.limit)},(_,j)=>'<i class="'+(j<x.games?'on':'')+'"></i>').join('')+'</div><small>'+x.games+'/'+m.limit+' боёв · '+x.wins+' поб.</small></div>').join('<span class="vs">VS</span>')+'</div><footer><span>'+(m.winner?'Победитель · '+tn(m.winner):'До '+m.limit+' боёв на сторону')+'</span>'+(view==='series'?'':a('series','Открыть серию ↗',{id:m.id}))+'</footer></article>'
 }
@@ -133,7 +133,7 @@ function detail(){
  if(view==='player'&&p){const bs=gameList.filter(b=>b.members.some(m=>m.player===id));const ms=bs.flatMap(b=>b.members.filter(m=>m.player===id));return '<h2 class="profile-title">'+avatar(id,'large')+e(p.name)+'</h2><p>'+s.teams.filter(t=>t.players.includes(id)).map(t=>tn(t.id)).join(' · ')+'</p>'+stats([['Зачтённые бои',bs.length],['Урон',num(ms.reduce((a,m)=>a+m.damage,0))],['Фраги',num(ms.reduce((a,m)=>a+m.kills,0))]])+battleRows(bs)}
  return empty('Запись на этом этапе не найдена.')
 }
-function rules(){const r=s.rules;return '<h2>'+e(s.title)+'</h2><p class="formula">⌊урон × '+r.damage_percent+'%⌋ + фраги × '+num(r.frag)+' + бонус за исход</p>'+stats([['Победа',num(r.win)],['Ничья',num(r.draw)],['Поражение',num(r.loss)]])+'<p>Бонус за исход начисляется составу один раз. В зачёт идут случайные бои зарегистрированного состава.</p><p>Квалификация · '+r.limit+' боёв. Уровни '+r.min_tier+'–'+r.max_tier+'. Минимальный урон · '+r.min_damage+'. Допустимые режимы · '+e(r.gameplay.join(', '))+' (0 — стандартный).</p><p>При равенстве · '+e(({wins_damage:'победы, затем урон',damage:'урон',shared:'общее место'})[r.tie]||r.tie)+'. При полном равенстве в серии решение принимает организатор.</p>'+s.rounds.map((rnd,i)=>'<p>'+roundName(i+1)+' · по '+rnd[0].limit+' боёв</p>').join('')+'<p>Старт · '+(s.starts?date(s.starts):'открыт организатором')+'<br>Дедлайн · '+date(s.ends)+'</p><h3>Команды в Discord</h3>'+['/help_tournament','/connect mode:single','/connect mode:duo','/bracket','/team_results'].map(x=>'<code>'+x+'</code>').join(' ')}
+function rules(){const r=s.rules;return '<h2>'+e(s.title)+'</h2><p class="formula">⌊урон × '+r.damage_percent+'%⌋ + фраги × '+num(r.frag)+' + бонус за исход</p>'+stats([['Победа',num(r.win)],['Ничья',num(r.draw)],['Поражение',num(r.loss)]])+'<p>Бонус за исход начисляется составу один раз. В зачёт идут случайные бои зарегистрированного состава.</p><p>Квалификация · '+r.limit+' боёв. Уровни '+r.min_tier+'–'+r.max_tier+'. Минимальный урон · '+r.min_damage+'. Допустимые режимы · '+e(r.gameplay.join(', '))+' (0 — стандартный).</p><p>При равенстве · '+e(({wins_damage:'победы, затем урон',damage:'урон',shared:'общее место'})[r.tie]||r.tie)+'. При полном равенстве в серии решение принимает организатор.</p>'+s.rounds.map((rnd,i)=>'<p>'+roundName(i+1)+' · по '+rnd[0].limit+' боёв</p>').join('')+'<p>Старт · '+(s.starts?date(s.starts):'открыт организатором')+'<br>Дедлайн · '+date(s.ends)+'</p><h3>Участие в турнире</h3>'+a('account','Регистрация и установка личного мода · '+modes[s.mode]+' →',{format:s.mode})+'<h3>Команды в Discord</h3>'+['/help_tournament','/bracket','/team_results'].map(x=>'<code>'+x+'</code>').join(' ')}
 function currentStage(mode,tournament){
  return provider.stages.filter(row=>(!tournament||row.id.startsWith(tournament+'.'))&&row.id.split('.')[1]===mode)
   .sort((a,b)=>Number(a.state==='closed')-Number(b.state==='closed')||Number(b.id.split('.')[2])-Number(a.id.split('.')[2]))[0];
@@ -172,6 +172,7 @@ function archiveStage(m){
 }
 function navHref(key){
  if(key==='archive'||key==='account')return url(key);
+ if(!s)return '#view='+key;
  const stage=s.state==='closed'?defaultStage():s.id;
  return url(key,{stage});
 }
@@ -179,17 +180,33 @@ function mainNav(){
  const active=inArchive()?'archive':view;
  return portalLink+Object.entries(menu).map(([k,n])=>'<a '+(active===k?'class="active" aria-current="page"':'')+' href="'+e(navHref(k))+'">'+n+'</a>').join('');
 }
+function siteHeader(format){
+ return '<header class="site-header"><div class="site-inner"><a class="brand" href="'+e(defaultStage()?url('air',{stage:defaultStage()}):'#view=air')+'"><img src="./mark.svg" alt="" width="40" height="40"><span>ТУРНИР <b>ЧАКА</b></span></a><nav class="main-nav" aria-label="Разделы турнира">'+mainNav()+'</nav>'+a('account','Участвовать',{format},'join-link')+'</div></header>';
+}
+function guideLink(){return config.accounts===false?a('account','Как участвовать →',{},'button')+' ':''}
+function publicGuide(){
+ return config.accounts===false&&new URLSearchParams(location.hash.slice(1)).get('view')==='account';
+}
+function renderGuide(){
+ view='account';
+ document.body.classList.remove('transparent');
+ document.title='Участие · Турнир Чака';
+ const format=new URLSearchParams(location.hash.slice(1)).get('format');
+ root.innerHTML=siteHeader(Object.hasOwn(modes,format)?format:'duo')+
+  '<main class="site-content" id="content"><div class="heading guide-heading"><h1>Участие</h1>'+btn('copy','Копировать ссылку')+'</div><section class="panel page">'+account()+'</section></main>';
+}
 function render(){
- if(!provider.current){root.innerHTML='<main>'+portalLink+'<h1>Турнир Чака</h1><p>'+e(provider.status)+'</p>'+btn('reload','Повторить подключение')+'</main>';return}
+ // Standings and avatar updates must not close an open help section.
+ if(publicGuide()){if(!root.querySelector('.join-guide'))renderGuide();return}
+ if(!provider.current){root.innerHTML='<main>'+portalLink+'<h1>Турнир Чака</h1><p>'+e(provider.status)+'</p>'+guideLink()+btn('reload','Повторить подключение')+'</main>';return}
  const focus=document.activeElement?.dataset?.filter,caret=focus==='search'?document.activeElement.selectionStart:null;
  s=provider.current;q=new URLSearchParams(location.hash.slice(1));view=q.get('view')||'air';if(s.state==='closed'&&stageViews.has(view)){q.set('section',view==='air'?'summary':view);view='archive-stage'}teams=new Map(s.teams.map(t=>[t.id,t]));players=new Map(s.players.map(p=>[p.id,p]));series=s.rounds.flat();gameList=[...s.battles].reverse();const m=series.find(m=>m.id===q.get('id'))||series.find(m=>['running','tie','paused'].includes(m.state))||series.at(-1);
- const nav=mainNav();
  const demo=s.demo?badge('ДЕМО','demo'):'';
  document.body.classList.toggle('transparent',view==='obs'&&q.get('bg')==='transparent');
  document.body.style.setProperty('--obs-scale',String(Math.max(.5,Math.min(1.5,Number(q.get('scale'))||1))));
  const title=view==='air'?'Турнирный эфир':view==='archive-stage'?s.title:titles[view]||'Турнир';
  const archiveCrumb=inArchive()?'<nav class="crumb" aria-label="Путь">'+a('archive','Архив')+(view==='archive-stage'?'<span> / '+e(modes[s.mode])+' · Этап '+s.number+'</span>':'<span> / </span>'+a('archive-stage',s.title))+'</nav>':'';
- const header='<header class="site-header"><div class="site-inner"><a class="brand" href="'+e(url('air',{stage:defaultStage()}))+'"><img src="./mark.svg" alt="" width="40" height="40"><span>ТУРНИР <b>ЧАКА</b></span></a><nav class="main-nav" aria-label="Разделы турнира">'+nav+'</nav>'+a('account','Участвовать',{},'join-link')+'</div></header>';
+ const header=siteHeader(s.mode);
  const tools='<div class="tools">'+((view==='air'||view==='series')?a('obs','Табло OBS',m?{id:m.id}:{},'button'):'')+btn('copy','Копировать ссылку')+'</div>';
  const heading='<div class="heading '+(view==='air'?'hero':view==='archive'?'archive-hero':'')+'"><div>'+archiveCrumb+
    (view==='air'?'<p class="eyebrow">WORLD OF TANKS EU</p>':'')+'<h1>'+e(title)+'</h1>'+
@@ -200,8 +217,10 @@ function render(){
  root.innerHTML=view==='obs'?'<main class="obs"><header><h2>'+e(s.title)+' · '+modes[s.mode]+'</h2>'+demo+btn('fullscreen','Полный экран')+'</header>'+body+footer+'</main>':header+'<main class="site-content" id="content">'+heading+controls+(view==='air'?body:'<section class="panel page">'+body+'</section>')+footer+'</main>';
  document.title=title+' · Турнир Чака';if(focus){const f=document.querySelector('[data-filter="'+CSS.escape(focus)+'"]');f?.focus();if(caret!=null&&f?.type==='search')f.setSelectionRange(caret,caret)}
 }
-async function route(){const params=new URLSearchParams(location.hash.slice(1)),id=params.get('stage')||defaultStage();
- if(!id){root.innerHTML='<main>'+portalLink+'<h1>Турнир Чака</h1><p>Ожидаем публикацию этапа организатором.</p>'+btn('reload','Проверить снова')+'</main>';return}
+async function route(){
+ if(publicGuide())return renderGuide();
+ const params=new URLSearchParams(location.hash.slice(1)),id=params.get('stage')||defaultStage();
+ if(!id){root.innerHTML='<main>'+portalLink+'<h1>Турнир Чака</h1><p>Ожидаем публикацию этапа организатором.</p>'+guideLink()+btn('reload','Проверить снова')+'</main>';return}
  if(!provider.stages.some(t=>t.id===id)){root.innerHTML='<main>'+portalLink+'<h1>Этап не найден</h1><a href="#">К турниру</a></main>';return}await provider.select(id);render()}
 function filter(el){if(!el.dataset.filter)return;const p=new URLSearchParams(location.hash.slice(1));p.set('view',view);if(view==='archive')p.delete('stage');else p.set('stage',s.id);if(view==='archive-stage')p.set('section',q.get('section')||'summary');p.delete('page');if(el.value)p.set(el.dataset.filter,el.value);else p.delete(el.dataset.filter);history.replaceState(null,'','#'+p);render()}
 root.oninput=ev=>{if(ev.target.type==='search')filter(ev.target)};
@@ -211,4 +230,5 @@ root.onclick=async ev=>{const b=ev.target.closest('[data-action]');if(!b)return;
  if(x==='copy-command'){const command=b.previousElementSibling.textContent;try{await navigator.clipboard.writeText(command);b.textContent='Скопировано'}catch{prompt('Команда Discord',command)}return}
  if(x.startsWith('account-')){await accountAction(x.slice(8),s.mode);render();return}if(['play','next','reset','pause'].includes(x)&&!remote)provider.change(x)};
 addEventListener('hashchange',route);
-try{await provider.init();await route()}catch{provider.status='Сервис временно недоступен';render()}
+if(publicGuide())renderGuide();
+try{await provider.init();if(!publicGuide())await route()}catch{provider.status='Сервис временно недоступен';render()}
