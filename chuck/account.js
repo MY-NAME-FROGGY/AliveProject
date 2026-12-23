@@ -38,8 +38,12 @@ function guide(){
   <div class="guide-head"><h2>Как подключиться к турниру</h2>
    <nav class="format-guide" aria-label="Формат участия">${links}</nav>
   </div>
-  <p class="guide-intro"><a href="./link.html?format=${selected}">Связать Discord и WoT EU</a> · Профиль хранится между турнирами. Заявку на каждый турнир подтверждай отдельно в Discord. Без привязки можно ввести ID или ссылку на свой профиль WoT EU.</p>
-  <p class="guide-intro">В Discord под эфиром нажми <strong>«Регистрация и мод»</strong> и выбери <strong>${formats[selected]}</strong>. ${config.discordInvite?'<a href="'+esc(config.discordInvite)+'" target="_blank" rel="noopener">Открыть Discord клуба ↗</a>':''}</p>
+  <div class="cup-actions">
+   <a class="button primary" href="https://discord.com/channels/1119307354857541742/1579139733823426561/1584241941384659146" target="_blank" rel="noopener">Открыть регистрацию в Discord ↗</a>
+   <a class="button" href="./link.html?format=${selected}">Связать Discord и WoT EU</a>
+  </div>
+  <p class="guide-intro">В сообщении турнира нажми <strong>«Регистрация и мод» → ${formats[selected]}</strong>. Ссылка открывается для участников сервера. ${config.discordInvite?'<a href="'+esc(config.discordInvite)+'" target="_blank" rel="noopener">Вступить в клуб ↗</a>':''}</p>
+  <p class="guide-intro">Привязка нужна один раз. В следующих турнирах бот подставит твой профиль. Также можно ввести WoT ID вручную.</p>
   <ol class="join-steps">
    <li><h3>Подай заявку</h3>${registration[selected]}</li>
    <li><h3>Установи личный мод</h3><p>Когда заявка принята, нажми <strong>«Скачать мой мод»</strong>. Закрой WoT EU и замени старый мод Чака или добавь новый файл <code>.wotmod</code> в папку <code class="mod-path">mods/2.4.2.2/</code></p><p>Каждый игрок скачивает свой файл. Не пересылай его другим участникам.</p></li>

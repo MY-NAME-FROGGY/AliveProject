@@ -1,13 +1,14 @@
+import {battleCenter} from './center.js?v=1';
 import {showCareer,stopCareer} from './career.js?v=1';
 import { Provider,remote,cloud } from './provider.js?v=profiles1';
-import { account,accountAction } from './account.js?v=0613';
+import { account,accountAction } from './account.js?v=0614';
 import { config } from './config.js';
 const $=s=>document.querySelector(s),root=$('#app');
 const provider=new Provider(render);
 let q,s,teams,players,gameList,series,view;
-const menu={air:'Эфир',bracket:'Сетка',ranking:'Таблица',battles:'Бои',archive:'Турниры',rules:'Регламент'};
+const menu={air:'Эфир',center:'Центр боя',bracket:'Сетка',ranking:'Таблица',battles:'Бои',archive:'Турниры',rules:'Регламент'};
 const portalLink='<a href="/">← Выбор игр</a>';
-const titles={...menu,'archive-stage':'Итоги турнира',series:'Серия',team:'Состав',player:'Участник',battle:'Зачтённый бой',account:'Участие',obs:'Табло'};
+const titles={...menu,studio:'Табло для OBS','archive-stage':'Итоги турнира',series:'Серия',team:'Состав',player:'Участник',battle:'Зачтённый бой',account:'Участие',obs:'Табло'};
 const stageViews=new Set(['air','bracket','ranking','battles','rules']);
 const detailViews=new Set(['series','battle','team','player']);
 const states={technical:'Техническая победа · неявка',running:'Идёт серия',waiting:'Ожидаем победителя',done:'Завершена',tie:'Решение судьи',bye:'Свободный слот',closed:'Завершён',paused:'Пауза'};
@@ -275,23 +276,27 @@ function render(){
  if(careerView())return;
  // Standings and avatar updates must not close an open help section.
  if(publicGuide()){if(!root.querySelector('.join-guide'))renderGuide();return}
+ if(!provider.current&&location.hash.includes('view=obs')){
+  root.innerHTML='<main class="bc-source"></main>';return;
+ }
  if(!provider.current){root.innerHTML=siteHeader('duo')+'<main>'+portalLink+'<h1>Турнир Чака</h1><p>'+e(provider.status)+'</p>'+guideLink()+btn('reload','Повторить подключение')+'</main>';return}
  const focus=document.activeElement?.dataset?.filter,caret=focus==='search'?document.activeElement.selectionStart:null;
  s=provider.current;q=new URLSearchParams(location.hash.slice(1));view=q.get('view')||'air';if(s.state==='closed'&&stageViews.has(view)){q.set('section',view==='air'?'summary':view);view='archive-stage'}teams=new Map(s.teams.map(t=>[t.id,t]));players=new Map(s.players.map(p=>[p.id,p]));series=s.rounds.flat();gameList=[...s.battles].reverse();const m=series.find(m=>m.id===q.get('id'))||series.find(m=>['running','tie','paused'].includes(m.state))||(selecting()?series.filter(m=>m.round<=depth()&&m.winner&&m.state!=='bye').at(-1):series.at(-1));
  const demo=s.demo?badge('ДЕМО','demo'):'';
- document.body.classList.toggle('transparent',view==='obs'&&q.get('bg')==='transparent');
+ document.body.classList.toggle('transparent',view==='obs');
  document.body.style.setProperty('--obs-scale',String(Math.max(.5,Math.min(1.5,Number(q.get('scale'))||1))));
  const title=view==='air'?'Турнирный эфир':view==='archive-stage'?s.title:titles[view]||'Турнир';
  const archiveCrumb=inArchive()?'<nav class="crumb" aria-label="Путь">'+a('archive','Архив')+(view==='archive-stage'?'<span> / '+e(modes[s.mode])+' · '+e(s.title)+'</span>':'<span> / </span>'+a('archive-stage',s.title))+'</nav>':'';
  const header=siteHeader(s.mode);
- const tools='<div class="tools">'+((view==='air'||view==='series')?a('obs','Табло OBS',m?{id:m.id}:{},'button'):'')+btn('copy','Копировать ссылку')+'</div>';
+ const tools='<div class="tools">'+((view==='air'||view==='series')?a('studio','Табло OBS',view==='series'&&m?{id:m.id}:{},'button'):'')+btn('copy','Копировать ссылку')+'</div>';
  const heading='<div class="heading '+(view==='air'?'hero':view==='archive'?'archive-hero':'')+'"><div>'+archiveCrumb+
    (view==='air'?'<p class="eyebrow">WORLD OF TANKS EU</p>':'')+'<h1>'+e(title)+'</h1>'+
    (view==='air'?'<p class="hero-meta">'+(s.demo?demo:'<span class="status-dot" aria-hidden="true"></span>')+'<span>'+e(provider.status)+'</span><span>Обновлено '+time(s.updated)+'</span></p>':'')+'</div>'+tools+'</div>';
- const controls=stageViews.has(view)?stageControls():'';
- const body=view==='air'||view==='obs'?air(m,view==='obs'):view==='bracket'?bracket():view==='ranking'?tables():view==='battles'?battles():view==='rules'?rules():view==='account'?account(s.mode):view==='archive'?archiveList():view==='archive-stage'?archiveStage(series.at(-1)):detail();
+ const controls=(stageViews.has(view)||['center','studio'].includes(view))?stageControls():'';
+ const centerView=['center','obs','studio'].includes(view);
+ const body=centerView?battleCenter({s,series,q,view,e,num,teamName,players,avatar,url,roundName}):view==='air'?air(m):view==='bracket'?bracket():view==='ranking'?tables():view==='battles'?battles():view==='rules'?rules():view==='account'?account(s.mode):view==='archive'?archiveList():view==='archive-stage'?archiveStage(series.at(-1)):detail();
  const footer='<footer class="status"><span>● '+e(provider.status)+'</span><span>Обновлено '+time(s.updated)+' · '+e(Intl.DateTimeFormat().resolvedOptions().timeZone)+'</span><a href="./ASSETS.txt" target="_blank" rel="noopener">Иллюстрации</a></footer>';
- root.innerHTML=view==='obs'?'<main class="obs"><header><h2>'+e(s.title)+' · '+modes[s.mode]+'</h2>'+demo+btn('fullscreen','Полный экран')+'</header>'+body+footer+'</main>':header+'<main class="site-content" id="content">'+backNav()+heading+controls+(view==='air'?body:'<section class="panel page">'+body+'</section>')+footer+'</main>';
+ root.innerHTML=view==='obs'?'<main class="bc-source">'+body+'</main>':header+'<main class="site-content" id="content">'+backNav()+heading+controls+(view==='air'?body:'<section class="panel page">'+body+'</section>')+footer+'</main>';
  document.title=title+' · Турнир Чака';if(focus){const f=document.querySelector('[data-filter="'+CSS.escape(focus)+'"]');f?.focus();if(caret!=null&&f?.type==='search')f.setSelectionRange(caret,caret)}
 }
 async function route(){
@@ -316,9 +321,23 @@ root.onclick=async ev=>{
    }
    return;
  }
- const b=ev.target.closest('[data-action]');if(!b)return;const x=b.dataset.action;if(x==='back')return history.back();if(x==='reload')return location.reload();if(x==='fullscreen')return document.documentElement.requestFullscreen?.();if(x==='copy'){try{await navigator.clipboard.writeText(location.href);b.textContent='Скопировано'}catch{prompt('Ссылка на экран',location.href)}return}
+ const b=ev.target.closest('[data-action]');if(!b)return;const x=b.dataset.action;
+ if(x==='obs-url'){
+  const href=new URL(b.dataset.url,location.href).href;
+  try{await navigator.clipboard.writeText(href);b.textContent='Ссылка скопирована'}catch{prompt('Ссылка OBS',href)}
+  return;
+ }
+ if(x==='back')return history.back();if(x==='reload')return location.reload();if(x==='fullscreen')return document.documentElement.requestFullscreen?.();if(x==='copy'){try{await navigator.clipboard.writeText(location.href);b.textContent='Скопировано'}catch{prompt('Ссылка на экран',location.href)}return}
  if(x==='copy-command'){const command=b.previousElementSibling.textContent;try{await navigator.clipboard.writeText(command);b.textContent='Скопировано'}catch{prompt('Команда Discord',command)}return}
  if(x.startsWith('account-')){await accountAction(x.slice(8),s.mode);render();return}if(['play','next','reset','pause'].includes(x)&&!remote)provider.change(x)};
 addEventListener('hashchange',route);
+setInterval(()=>{
+ if(!s?.telemetry?.length||document.hidden||!['center','studio','obs','air'].includes(view))return;
+ const fresh=s.telemetry.map(group=>({...group,members:group.members.filter(p=>Date.now()-Date.parse(p.updated)<10000)})).filter(group=>group.members.length);
+ if(fresh.reduce((n,g)=>n+g.members.length,0)!==s.telemetry.reduce((n,g)=>n+g.members.length,0)){
+  s.telemetry=fresh;
+  render();
+ }
+},1500);
 if(careerView())renderCareer();else if(publicGuide())renderGuide();
 try{await provider.init(async()=>{if(!publicGuide()&&!careerView())await route()})}catch{provider.status='Сервис временно недоступен';render()}
